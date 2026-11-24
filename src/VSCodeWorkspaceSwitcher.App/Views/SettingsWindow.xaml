@@ -544,6 +544,32 @@
                                     Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
                         </Grid>
 
+                        <!-- Click-through: hold a combination to let clicks pass to the window behind -->
+                        <Border Height="1" Margin="0,8,0,8" Background="{DynamicResource CardBorder}" />
+                        <CheckBox Content="Durchklicken, solange Kombination gehalten wird"
+                                  IsChecked="{Binding ClickThroughEnabled}"
+                                  ToolTip="Solange die Kombination gehalten wird, gehen Mausklicks an das Fenster dahinter." />
+                        <Grid Margin="0,6,0,0" IsEnabled="{Binding ClickThroughEnabled}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding ClickThroughText}"
+                                       Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource InvBoolToVis}}" />
+                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
+                                       TextWrapping="Wrap"
+                                       Text="Modifier + Taste drücken… (Esc bricht ab)"
+                                       Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource BoolToVis}}" />
+                            <Button Grid.Column="1" Content="Aufnehmen" Command="{Binding StartCaptureClickThroughCommand}"
+                                    Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
+                                    Background="{DynamicResource ControlBackground}"
+                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                        </Grid>
+
                         <!-- Stacking over an external monitor widget (e.g. Token Monitor); only visible when the
                              configured process is running – otherwise the option would have no effect. -->
                         <StackPanel Visibility="{Binding IsTokenMonitorRunning, Converter={StaticResource BoolToVis}}">

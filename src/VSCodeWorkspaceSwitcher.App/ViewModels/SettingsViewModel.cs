@@ -46,6 +46,7 @@ public sealed class SettingsViewModel : ObservableObject
         AddRootCommand = new RelayCommand(AddRoot);
         ResetCommand = new RelayCommand(Reset);
         StartCaptureGestureCommand = new RelayCommand(StartCaptureGesture);
+        StartCaptureClickThroughCommand = new RelayCommand(StartCaptureClickThrough);
 
         LoadFromSettings();
     }
@@ -338,6 +339,66 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    // ===================== Click-through hold combination =====================
+
+    private bool _clickThroughEnabled;
+
+    /// <summary>Whether holding a key combination makes the window click-through.</summary>
+    public bool ClickThroughEnabled
+    {
+        get => _clickThroughEnabled;
+        set
+        {
+            if (SetProperty(ref _clickThroughEnabled, value) && !_loading)
+            {
+                _actions.SetClickThroughEnabled(value);
+            }
+        }
+    }
+
+    private string _clickThroughText = string.Empty;
+
+    /// <summary>Readable display of the current click-through hold combination (e.g. „Strg + Alt + C").</summary>
+    public string ClickThroughText
+    {
+        get => _clickThroughText;
+        private set => SetProperty(ref _clickThroughText, value);
+    }
+
+    private bool _isCapturingClickThrough;
+
+    /// <summary>Whether a new click-through combination is currently being captured.</summary>
+    public bool IsCapturingClickThrough
+    {
+        get => _isCapturingClickThrough;
+        private set => SetProperty(ref _isCapturingClickThrough, value);
+    }
+
+    /// <summary>Starts the capture mode for the click-through combination.</summary>
+    public ICommand StartCaptureClickThroughCommand { get; }
+
+    /// <summary>Activates capture; the settings window then intercepts the next modifier+key combination.</summary>
+    private void StartCaptureClickThrough() => IsCapturingClickThrough = true;
+
+    /// <summary>
+    /// Adopts a captured combination (at least one modifier plus a non-modifier key) and saves it. Called by
+    /// the settings window once the user pressed the combination.
+    /// </summary>
+    public void CommitClickThrough(RevealModifierKeys modifiers, Key key)
+    {
+        if (modifiers == RevealModifierKeys.None || key == Key.None)
+        {
+            return;
+        }
+
+        IsCapturingClickThrough = false;
+        ClickThroughText = RevealGesture.DescribeKeyCombo(modifiers, key);
+        _actions.SetClickThroughGesture(modifiers, key);
+    }
+
+    /// <summary>Cancels the running click-through capture without changing the existing combination.</summary>
+    public void CancelCaptureClickThrough() => IsCapturingClickThrough = false;
+
     private double _windowHeight;
 
     /// <summary>Fixed total height of the window (pixels).</summary>
@@ -508,6 +569,9 @@ public sealed class SettingsViewModel : ObservableObject
         RefreshIntervalSeconds = _settings.RefreshIntervalSeconds;
         DirectoryScanIntervalSeconds = _settings.DirectoryScanIntervalSeconds;
         CompactMode = _settings.CompactMode;
+        ClickThroughEnabled = _settings.ClickThroughEnabled;
+        ClickThroughText = RevealGesture.DescribeKeyCombo(_settings.ClickThroughModifiers, _settings.ClickThroughKey);
+        IsCapturingClickThrough = false;
         Opacity = _settings.Opacity;
         TokenMonitorStackingEnabled = _settings.TokenMonitorStackingEnabled;
         TokenMonitorProcessName = _settings.TokenMonitorProcessName;

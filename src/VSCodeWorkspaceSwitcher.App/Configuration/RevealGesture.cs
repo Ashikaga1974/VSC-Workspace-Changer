@@ -1,3 +1,5 @@
+using System.Windows.Input;
+
 namespace VSCodeWorkspaceSwitcher.App.Configuration;
 
 /// <summary>
@@ -83,4 +85,51 @@ public static class RevealGesture
         RevealMouseButton.Middle => "Mittelklick",
         _ => "Linksklick",
     };
+
+    /// <summary>
+    /// Formats a keyboard combination (modifiers + key) as a readable string (e.g. „Strg + Alt + C"). Returns
+    /// „– nicht gesetzt –" when no modifier or no key is set, since both are required for a valid combination.
+    /// </summary>
+    public static string DescribeKeyCombo(RevealModifierKeys modifiers, Key key)
+    {
+        if (modifiers == RevealModifierKeys.None || key == Key.None)
+        {
+            return "– nicht gesetzt –";
+        }
+
+        List<string> parts = [];
+        if (modifiers.HasFlag(RevealModifierKeys.Control))
+        {
+            parts.Add("Strg");
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Alt))
+        {
+            parts.Add("Alt");
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Shift))
+        {
+            parts.Add("Shift");
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Windows))
+        {
+            parts.Add("Win");
+        }
+
+        parts.Add(key.ToString());
+        return string.Join(" + ", parts);
+    }
+
+    /// <summary>
+    /// True when the key is a pure modifier (Ctrl/Alt/Shift/Win) and therefore not valid as the main key of a
+    /// combination. Used by the capture to wait for a „real" key.
+    /// </summary>
+    public static bool IsModifierKey(Key key) => key is
+        Key.LeftCtrl or Key.RightCtrl or
+        Key.LeftAlt or Key.RightAlt or
+        Key.LeftShift or Key.RightShift or
+        Key.LWin or Key.RWin or
+        Key.System;
 }

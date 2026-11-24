@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using VSCodeWorkspaceSwitcher.App.Configuration;
 using VSCodeWorkspaceSwitcher.App.Theming;
 using VSCodeWorkspaceSwitcher.App.ViewModels;
@@ -295,6 +296,32 @@ public partial class App : Application
         _viewModel.ApplyCompactMode();
     }
 
+    /// <summary>Stores the click-through enable flag, saves it and (un)installs the keyboard hook.</summary>
+    private void SetClickThroughEnabled(bool enabled)
+    {
+        if (_settings is null || _settingsStore is null)
+        {
+            return;
+        }
+
+        _settings.ClickThroughEnabled = enabled;
+        _settingsStore.Save(_settings);
+        (_window as MainWindow)?.ApplyClickThrough();
+    }
+
+    /// <summary>Stores the click-through hold combination and saves it (the hook reads it live).</summary>
+    private void SetClickThroughGesture(RevealModifierKeys modifiers, Key key)
+    {
+        if (_settings is null || _settingsStore is null)
+        {
+            return;
+        }
+
+        _settings.ClickThroughModifiers = modifiers;
+        _settings.ClickThroughKey = key;
+        _settingsStore.Save(_settings);
+    }
+
     /// <summary>
     /// Opens the settings dialog next to the main window. If it is already open, it is only brought to the
     /// foreground (no second instance).
@@ -330,6 +357,8 @@ public partial class App : Application
             SetRevealOnCtrlClick: SetRevealOnCtrlClick,
             SetRevealGesture: SetRevealGesture,
             SetCompactMode: SetCompactMode,
+            SetClickThroughEnabled: SetClickThroughEnabled,
+            SetClickThroughGesture: SetClickThroughGesture,
             ApplyOpacity: ApplyOpacity,
             // Folder added/removed -> reload the workspaces. The list height stays deliberately constant
             // (frozen), the list scrolls when there are more entries.

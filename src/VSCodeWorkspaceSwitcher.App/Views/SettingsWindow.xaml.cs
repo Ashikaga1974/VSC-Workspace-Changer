@@ -79,14 +79,54 @@ public partial class SettingsWindow : Window
         vm.CommitGesture(modifiers, button.Value);
     }
 
-    /// <summary>Esc cancels the running capture.</summary>
+    /// <summary>
+    /// During gesture capture, Esc cancels. During click-through capture, Esc cancels and any modifier+key
+    /// combination is adopted (a bare modifier keeps the capture running).
+    /// </summary>
     private void OnPreviewKeyDownForCapture(object sender, KeyEventArgs e)
     {
-        if (DataContext is SettingsViewModel { IsCapturingGesture: true } vm && e.Key == Key.Escape)
+        if (DataContext is not SettingsViewModel vm)
+        {
+            return;
+        }
+
+        if (vm.IsCapturingGesture && e.Key == Key.Escape)
         {
             vm.CancelCaptureGesture();
             e.Handled = true;
+            return;
         }
+
+        if (!vm.IsCapturingClickThrough)
+        {
+            return;
+        }
+
+        // Intercept every keypress during capture so it does not reach dialog controls.
+        e.Handled = true;
+
+        // With Alt held, WPF reports Key.System and the real key in SystemKey.
+        Key actual = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        if (actual == Key.Escape)
+        {
+            vm.CancelCaptureClickThrough();
+            return;
+        }
+
+        // Wait for a real key together with at least one modifier – a bare modifier is not a valid combination.
+        if (RevealGesture.IsModifierKey(actual))
+        {
+            return;
+        }
+
+        RevealModifierKeys modifiers = CurrentModifiers();
+        if (modifiers == RevealModifierKeys.None)
+        {
+            return;
+        }
+
+        vm.CommitClickThrough(modifiers, actual);
     }
 
     /// <summary>Reads the currently pressed modifier keys as <see cref="RevealModifierKeys"/>.</summary>

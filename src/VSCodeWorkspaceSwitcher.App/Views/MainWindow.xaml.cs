@@ -149,6 +149,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         ApplyAutoHide(_settings.AutoHide);
 
         ApplyRevealOnCtrlClick();
+        ApplyClickThrough();
         SyncPinState();
     }
 
@@ -193,6 +194,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         UpdateStacking();
         ApplyAutoHide(_settings.AutoHide);
         ApplyRevealOnCtrlClick();
+        ApplyClickThrough();
     }
 
     /// <summary>Whether the window hides/starts at the left edge (otherwise right). From the setting.</summary>
@@ -364,6 +366,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         _autoHideTimer.Stop();
         _viewModel.Stop();
         RemoveMouseHook();
+        RemoveKeyboardHook();
         SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
 
         // In the stacked or hidden state the current Left position is not the desired position -> keep the own
@@ -1171,6 +1174,148 @@ public partial class MainWindow : Window, ISwitcherWindow
         _mouseProc = null;
     }
 
+    // --- Hold a key combination to click „through" the window (mouse passes to the window behind) ---
+
+    private const int WH_KEYBOARD_LL = 13;
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TRANSPARENT = 0x20;
+
+    // Keep the delegate alive (GC) just like the mouse hook.
+    private LowLevelKeyboardProc? _keyboardProc;
+    private nint _keyboardHook;
+    private bool _clickThrough;
+    private double _opacityBeforeClickThrough;
+
+    /// <summary>
+    /// Installs or removes the global keyboard hook per the setting. Without the option there is no system-wide
+    /// overhead; when turning it off, any active click-through state is cleared so the window stays clickable.
+    /// </summary>
+    public void ApplyClickThrough()
+    {
+        if (_settings.ClickThroughEnabled)
+        {
+            InstallKeyboardHook();
+        }
+        else
+        {
+            RemoveKeyboardHook();
+            SetClickThrough(false);
+        }
+    }
+
+    private void InstallKeyboardHook()
+    {
+        if (_keyboardHook != 0)
+        {
+            return;
+        }
+
+        _keyboardProc = KeyboardHookCallback;
+        using Process current = Process.GetCurrentProcess();
+        using ProcessModule module = current.MainModule!;
+        _keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardProc, GetModuleHandle(module.ModuleName), 0);
+    }
+
+    private void RemoveKeyboardHook()
+    {
+        if (_keyboardHook == 0)
+        {
+            return;
+        }
+
+        UnhookWindowsHookEx(_keyboardHook);
+        _keyboardHook = 0;
+        _keyboardProc = null;
+    }
+
+    /// <summary>
+    /// Any key event may change the held combination, so re-evaluate on the UI thread. The hook only observes
+    /// (it never swallows keys), so it always chains to the next hook.
+    /// </summary>
+    private nint KeyboardHookCallback(int nCode, nint wParam, nint lParam)
+    {
+        if (nCode >= 0)
+        {
+            Dispatcher.BeginInvoke(UpdateClickThroughFromKeys);
+        }
+
+        return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+    }
+
+    /// <summary>Sets click-through to match whether the configured hold combination is currently pressed.</summary>
+    private void UpdateClickThroughFromKeys() =>
+        SetClickThrough(_settings.ClickThroughEnabled && AreClickThroughKeysDown());
+
+    /// <summary>
+    /// True when all configured modifiers plus the main key are currently pressed. Requires at least one
+    /// modifier and a main key – otherwise the combination is invalid.
+    /// </summary>
+    private bool AreClickThroughKeysDown()
+    {
+        RevealModifierKeys modifiers = _settings.ClickThroughModifiers;
+        Key key = _settings.ClickThroughKey;
+        if (modifiers == RevealModifierKeys.None || key == Key.None)
+        {
+            return false;
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Control) && !IsKeyDown(VK_CONTROL))
+        {
+            return false;
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Alt) && !IsKeyDown(VK_MENU))
+        {
+            return false;
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Shift) && !IsKeyDown(VK_SHIFT))
+        {
+            return false;
+        }
+
+        if (modifiers.HasFlag(RevealModifierKeys.Windows) && !IsKeyDown(VK_LWIN) && !IsKeyDown(VK_RWIN))
+        {
+            return false;
+        }
+
+        return IsKeyDown(KeyInterop.VirtualKeyFromKey(key));
+    }
+
+    /// <summary>
+    /// Toggles the window's click-through style (<c>WS_EX_TRANSPARENT</c>) and gives visual feedback by dimming
+    /// the window while it is active, so it is obvious the window is „pass-through".
+    /// </summary>
+    private void SetClickThrough(bool on)
+    {
+        if (on == _clickThrough)
+        {
+            return;
+        }
+
+        nint hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == 0)
+        {
+            return;
+        }
+
+        _clickThrough = on;
+
+        int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+        exStyle = on ? exStyle | WS_EX_TRANSPARENT : exStyle & ~WS_EX_TRANSPARENT;
+        SetWindowLong(hwnd, GWL_EXSTYLE, exStyle);
+
+        if (on)
+        {
+            _opacityBeforeClickThrough = Opacity;
+            Opacity = Math.Min(Opacity, 0.45);
+        }
+        else
+        {
+            Opacity = _opacityBeforeClickThrough;
+        }
+    }
+
     /// <summary>
     /// Global mouse callback: in the hidden state the configured modifier+click is intercepted, reveals the
     /// widget at the mouse position and swallows the click (it does not reach the application underneath).
@@ -1524,8 +1669,19 @@ public partial class MainWindow : Window, ISwitcherWindow
 
     private delegate nint LowLevelMouseProc(int nCode, nint wParam, nint lParam);
 
+    private delegate nint LowLevelKeyboardProc(int nCode, nint wParam, nint lParam);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint SetWindowsHookEx(int idHook, LowLevelMouseProc callback, nint hMod, uint threadId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint SetWindowsHookEx(int idHook, LowLevelKeyboardProc callback, nint hMod, uint threadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(nint hWnd, int nIndex, int dwNewLong);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnhookWindowsHookEx(nint hook);

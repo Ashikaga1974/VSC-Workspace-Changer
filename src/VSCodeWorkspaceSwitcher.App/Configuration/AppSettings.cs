@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using VSCodeWorkspaceSwitcher.App.Theming;
 
 namespace VSCodeWorkspaceSwitcher.App.Configuration;
@@ -69,6 +70,18 @@ public sealed class AppSettings
 
     /// <summary>Whether workspace tiles are rendered in a reduced-height, single-line compact layout.</summary>
     public bool CompactMode { get; set; }
+
+    /// <summary>
+    /// Whether holding a key combination makes the window click-through (mouse events pass to the window
+    /// behind it).
+    /// </summary>
+    public bool ClickThroughEnabled { get; set; } = true;
+
+    /// <summary>Modifier keys of the click-through hold combination (reuses the reveal modifier flags).</summary>
+    public RevealModifierKeys ClickThroughModifiers { get; set; } = RevealModifierKeys.Control | RevealModifierKeys.Alt;
+
+    /// <summary>Main key of the click-through hold combination (combined with <see cref="ClickThroughModifiers"/>).</summary>
+    public Key ClickThroughKey { get; set; } = Key.C;
 
     /// <summary>
     /// Per-workspace user customizations (custom name, sort order, hidden). The key is the lower-cased file
@@ -179,6 +192,9 @@ public sealed class AppSettings
         RefreshIntervalSeconds = defaults.RefreshIntervalSeconds;
         DirectoryScanIntervalSeconds = defaults.DirectoryScanIntervalSeconds;
         CompactMode = defaults.CompactMode;
+        ClickThroughEnabled = defaults.ClickThroughEnabled;
+        ClickThroughModifiers = defaults.ClickThroughModifiers;
+        ClickThroughKey = defaults.ClickThroughKey;
         WorkspaceOverrides = defaults.WorkspaceOverrides;
         Groups = defaults.Groups;
         Topmost = defaults.Topmost;
