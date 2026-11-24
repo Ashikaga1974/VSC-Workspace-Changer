@@ -1,0 +1,589 @@
+<Window x:Class="VSCodeWorkspaceSwitcher.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:conv="clr-namespace:VSCodeWorkspaceSwitcher.App.Converters"
+        mc:Ignorable="d"
+        Title="Einstellungen"
+        Width="340" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual">
+
+    <Window.Resources>
+        <conv:InverseBooleanToVisibilityConverter x:Key="InvBoolToVis" />
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- Label of a settings block -->
+        <Style x:Key="SectionLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+
+        <!-- Tab with underline indicator (clean, Fluent/Material-like): active tab in the accent color with a
+             line below, inactive subtle, hover lifts the text. -->
+        <Style x:Key="SettingsTab" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderThickness="0,0,0,2"
+                                BorderBrush="Transparent" Padding="2,6" Margin="0,0,16,0">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="False" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- TabControl without default chrome: tab strip with separator line, content below. -->
+        <Style x:Key="SettingsTabs" TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <!-- Tabs sit on a continuous baseline (CardBorder) -->
+                            <Border Grid.Row="0" BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,0,1"
+                                    Margin="0,0,0,14">
+                                <TabPanel IsItemsHost="True" />
+                            </Border>
+                            <ContentPresenter Grid.Row="1" ContentSource="SelectedContent" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ===================== Standard controls adapted to the theme ===================== -->
+
+        <!-- Slider: thumb as a round dot in the accent color -->
+        <Style x:Key="SliderThumbStyle" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Ellipse x:Name="Dot" Fill="{DynamicResource Accent}" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource AccentHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Invisible RepeatButton for the slider track (only clickable area, no visuals) -->
+        <Style x:Key="SliderTrackButton" TargetType="RepeatButton">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Slider">
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center">
+                            <!-- unfilled track -->
+                            <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                    Background="{DynamicResource ControlBackground}" />
+                            <!-- filled part: drawn over the decrease button in the accent color -->
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderTrackButton}" />
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource SliderTrackButton}" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource SliderThumbStyle}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- TextBox: rounded, theme background, accent border on focus -->
+        <Style TargetType="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" CornerRadius="6" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource CardBorder}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- CheckBox: rounded box, accent fill with a checkmark in the active state -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                            <Border x:Name="Box" Width="16" Height="16" CornerRadius="4"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource ControlBackground}"
+                                    BorderBrush="{DynamicResource CardBorder}" BorderThickness="1">
+                                <Path x:Name="Check" Stretch="Uniform" Margin="3"
+                                      Data="M 0 5 L 4 9 L 11 0" StrokeThickness="2"
+                                      Stroke="White" Visibility="Collapsed"
+                                      SnapsToDevicePixels="True" />
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ComboBox: theme background, rounded, custom arrow and styled popup -->
+        <Style x:Key="ComboToggle" TargetType="ToggleButton">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" CornerRadius="6" Background="{DynamicResource ControlBackground}"
+                                BorderBrush="{DynamicResource CardBorder}" BorderThickness="1">
+                            <Path x:Name="Arrow" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  Margin="0,0,10,0" Data="M 0 0 L 4 4 L 8 0 Z"
+                                  Fill="{DynamicResource TextSecondary}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton Style="{StaticResource ComboToggle}"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Margin="10,0,24,0" VerticalAlignment="Center"
+                                              IsHitTestVisible="False" />
+                            <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" PopupAnimation="Slide">
+                                <Border CornerRadius="6" Margin="0,4,0,0"
+                                        Background="{DynamicResource ControlBackground}"
+                                        BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <ItemsPresenter Margin="2" />
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Buttons with rounded corners like in the main window; base color/padding come from each button. -->
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="6" Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Entries in the ComboBox popup -->
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ItemHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border CornerRadius="12" Background="{DynamicResource CardBackground}"
+            BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1"
+            Padding="14,12">
+        <StackPanel>
+
+            <!-- Header -->
+            <Grid Margin="0,0,0,12">
+                <TextBlock Text="Einstellungen" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                <Button Content="&#x2715;" HorizontalAlignment="Right" Click="OnClose"
+                        Width="18" Height="18" Padding="0" Cursor="Hand"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource TextSecondary}" FontSize="11" />
+            </Grid>
+
+            <TabControl Style="{StaticResource SettingsTabs}">
+
+                <!-- ============================ General ============================ -->
+                <TabItem Header="Allgemein" Style="{StaticResource SettingsTab}">
+                    <StackPanel>
+
+                        <!-- Workspace folders (multiple roots) -->
+                        <TextBlock Text="Workspace-Ordner" Style="{StaticResource SectionLabel}" />
+                        <ItemsControl ItemsSource="{Binding RepositoryRoots}" Margin="0,0,0,4">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextPrimary}" ToolTip="{Binding Path}" />
+                                            <TextBlock Text="Ordner existiert nicht" FontSize="10" Foreground="#E06C6C"
+                                                       Visibility="{Binding Exists, Converter={StaticResource InvBoolToVis}}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="&#x2715;" Command="{Binding RemoveCommand}"
+                                                Width="22" Height="22" Padding="0" Margin="6,0,0,0" Cursor="Hand" FontSize="11"
+                                                Background="{DynamicResource ControlBackground}"
+                                                Foreground="{DynamicResource TextPrimary}" BorderThickness="0"
+                                                VerticalAlignment="Top" ToolTip="Ordner entfernen" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Ordner hinzufügen…" Command="{Binding AddRootCommand}"
+                                Margin="0,0,0,12" Padding="8,4" Cursor="Hand" FontSize="12" HorizontalAlignment="Left"
+                                Background="{DynamicResource ControlBackground}"
+                                Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+
+                        <!-- Search depth -->
+                        <Grid Margin="0,2,0,10">
+                            <TextBlock Text="Suchtiefe" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{Binding ScanDepth}" HorizontalAlignment="Right"
+                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                    Minimum="0" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Value="{Binding ScanDepth}" />
+                        </Grid>
+
+                        <!-- Refresh interval -->
+                        <Grid Margin="0,2,0,10">
+                            <TextBlock Text="Aktualisierung" Style="{StaticResource SectionLabel}" />
+                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                <Run Text="{Binding RefreshIntervalSeconds}" /><Run Text=" s" />
+                            </TextBlock>
+                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                    Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Value="{Binding RefreshIntervalSeconds}" />
+                        </Grid>
+
+                        <!-- Toggles -->
+                        <CheckBox Content="Mit Windows starten" IsChecked="{Binding Autostart}"
+                                  Margin="0,2,0,0" />
+                    </StackPanel>
+                </TabItem>
+
+                <!-- ============================ Appearance ============================ -->
+                <TabItem Header="Darstellung" Style="{StaticResource SettingsTab}">
+                    <StackPanel>
+
+                        <!-- Theme -->
+                        <TextBlock Text="Design" Style="{StaticResource SectionLabel}" />
+                        <ComboBox ItemsSource="{Binding ThemeOptions}"
+                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedTheme}"
+                                  FontSize="12" Margin="0,0,0,12">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <!-- Opacity -->
+                        <Grid Margin="0,2,0,10">
+                            <TextBlock Text="Deckkraft" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{Binding Opacity, StringFormat={}{0:P0}}" HorizontalAlignment="Right"
+                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                    Minimum="0.3" Maximum="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                    Value="{Binding Opacity}" />
+                        </Grid>
+
+                        <!-- Window height -->
+                        <Grid Margin="0,2,0,10">
+                            <TextBlock Text="Fensterhöhe" Style="{StaticResource SectionLabel}" />
+                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                <Run Text="{Binding WindowHeight}" /><Run Text=" px" />
+                            </TextBlock>
+                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                    Minimum="200" Maximum="800" TickFrequency="10" IsSnapToTickEnabled="True"
+                                    Value="{Binding WindowHeight}" />
+                        </Grid>
+
+                        <!-- Max entries for other windows -->
+                        <Grid Margin="0,2,0,2">
+                            <TextBlock Text="Max. Einträge sonstige Fenster (Scrollbalken)" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{Binding MaxOtherWindowEntries}" HorizontalAlignment="Right"
+                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                    Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Value="{Binding MaxOtherWindowEntries}" />
+                        </Grid>
+
+                        <!-- Relevant only in the elongated mode: gaps of the bottom bar. The width adapts
+                             automatically to the monitor width (minus side gap / token monitor). -->
+                        <StackPanel Visibility="{Binding TaskbarMode, Converter={StaticResource BoolToVis}}">
+                            <Border Height="1" Margin="0,6,0,10" Background="{DynamicResource CardBorder}" />
+                            <TextBlock Text="Längliche Leiste" Style="{StaticResource SectionLabel}" />
+
+                            <Grid Margin="0,2,0,10">
+                                <TextBlock Text="Abstand unten" Style="{StaticResource SectionLabel}" />
+                                <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                    <Run Text="{Binding TaskbarBottomGap}" /><Run Text=" px" />
+                                </TextBlock>
+                                <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                        Minimum="0" Maximum="120" TickFrequency="2" IsSnapToTickEnabled="True"
+                                        Value="{Binding TaskbarBottomGap}" />
+                            </Grid>
+
+                            <Grid Margin="0,2,0,2">
+                                <TextBlock Text="Seitenabstand" Style="{StaticResource SectionLabel}" />
+                                <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                    <Run Text="{Binding TaskbarSideGap}" /><Run Text=" px" />
+                                </TextBlock>
+                                <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                        Minimum="0" Maximum="400" TickFrequency="4" IsSnapToTickEnabled="True"
+                                        Value="{Binding TaskbarSideGap}" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- ============================ Behavior ============================ -->
+                <TabItem Header="Verhalten" Style="{StaticResource SettingsTab}">
+                    <StackPanel>
+
+                        <!-- Elongated bar at the bottom edge (alternative layout). The side options
+                             (hide/start side/reveal) only take effect in the vertical mode. -->
+                        <CheckBox Content="Längliche Leiste am unteren Rand" IsChecked="{Binding TaskbarMode}"
+                                  ToolTip="Zeigt statt des hochkanten Widgets eine längliche Leiste rechtsbündig über der Taskleiste." />
+
+                        <!-- Side options only useful in vertical mode -> gray out in taskbar mode. -->
+                        <StackPanel IsEnabled="{Binding IsVerticalMode}">
+                        <CheckBox Content="Immer im Vordergrund" IsChecked="{Binding Topmost}" />
+                        <CheckBox Content="Am Rand ausblenden" IsChecked="{Binding AutoHide}" />
+
+                        <!-- Side for hiding and start position -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Seite (Ausblenden/Start)" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextPrimary}" FontSize="12" />
+                            <ComboBox Grid.Column="1" Width="90" ItemsSource="{Binding HideSideOptions}"
+                                      SelectedValuePath="Value"
+                                      SelectedValue="{Binding SelectedHideSide}" FontSize="12">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+
+                        <CheckBox Content="Bei Modifier+Klick einblenden (wenn ausgeblendet)"
+                                  IsChecked="{Binding RevealOnCtrlClick}" />
+
+                        <!-- Set the reveal combination (modifier + mouse button) via capture -->
+                        <Grid Margin="0,0,0,8" IsEnabled="{Binding RevealOnCtrlClick}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Current combination (outside capture mode) -->
+                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="{Binding RevealGestureText}"
+                                       Visibility="{Binding IsCapturingGesture, Converter={StaticResource InvBoolToVis}}" />
+
+                            <!-- Capture hint -->
+                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
+                                       TextWrapping="Wrap"
+                                       Text="Modifier halten und klicken… (Esc bricht ab)"
+                                       Visibility="{Binding IsCapturingGesture, Converter={StaticResource BoolToVis}}" />
+
+                            <Button Grid.Column="1" Content="Aufnehmen" Command="{Binding StartCaptureGestureCommand}"
+                                    Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
+                                    Background="{DynamicResource ControlBackground}"
+                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                        </Grid>
+
+                        <!-- Stacking over an external monitor widget (e.g. Token Monitor); only visible when the
+                             configured process is running – otherwise the option would have no effect. -->
+                        <StackPanel Visibility="{Binding IsTokenMonitorRunning, Converter={StaticResource BoolToVis}}">
+                        <CheckBox Content="Über Monitor-Widget stapeln (rechts)"
+                                  IsChecked="{Binding TokenMonitorStackingEnabled}"
+                                  ToolTip="Fenster stapelt sich über ein externes Widget und übernimmt dessen Position." />
+
+                        <Grid Margin="0,0,0,2" IsEnabled="{Binding TokenMonitorStackingEnabled}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Prozess" VerticalAlignment="Center"
+                                       Margin="0,0,8,4" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4"
+                                     Text="{Binding TokenMonitorProcessName, UpdateSourceTrigger=LostFocus}"
+                                     ToolTip="Prozessname ohne .exe" />
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Titel" VerticalAlignment="Center"
+                                       Margin="0,0,8,0" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+                            <TextBox Grid.Row="1" Grid.Column="1"
+                                     Text="{Binding TokenMonitorWindowTitle, UpdateSourceTrigger=LostFocus}"
+                                     ToolTip="Fenstertitel des Widgets" />
+                        </Grid>
+                        </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+
+            <!-- Actions (below the tabs) -->
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Save and close (settings are applied immediately anyway) -->
+                <Button Grid.Column="0" Content="Speichern und schließen" Click="OnSaveAndClose"
+                        Padding="8,7" Cursor="Hand" FontSize="12" FontWeight="SemiBold"
+                        HorizontalAlignment="Stretch"
+                        Background="{DynamicResource ItemActive}"
+                        Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+
+                <!-- Reset -->
+                <Button Grid.Column="2" Content="Zurücksetzen" Command="{Binding ResetCommand}"
+                        Padding="10,7" Cursor="Hand" FontSize="12"
+                        Background="{DynamicResource ItemBackground}"
+                        Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

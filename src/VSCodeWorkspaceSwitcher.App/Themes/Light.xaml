@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Light scheme (matching the Windows light mode). -->
+    <SolidColorBrush x:Key="TextPrimary" Color="#1C1C21" />
+    <SolidColorBrush x:Key="TextSecondary" Color="#5E5E68" />
+    <SolidColorBrush x:Key="CardBackground" Color="#F6F4F5F7" />
+    <SolidColorBrush x:Key="CardBorder" Color="#C9C9D1" />
+    <SolidColorBrush x:Key="ControlBackground" Color="#E2E2E8" />
+    <SolidColorBrush x:Key="ItemBackground" Color="#ECECF0" />
+    <SolidColorBrush x:Key="ItemHover" Color="#DEDEE6" />
+    <SolidColorBrush x:Key="ItemActive" Color="#605AC8FA" />
+    <SolidColorBrush x:Key="RunningIndicator" Color="#2BA866" />
+    <!-- Placeholder for the color strip of foreign windows (no workspace color present) -->
+    <SolidColorBrush x:Key="ColorPlaceholder" Color="#CFCFD6" />
+    <!-- Light card blends with a light desktop -> visible border -->
+    <SolidColorBrush x:Key="WindowBorder" Color="#B5B5BE" />
+    <!-- Overlay scrollbar: semi-transparent thumb, stronger on hover -->
+    <SolidColorBrush x:Key="ScrollThumb" Color="#55000000" />
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#99000000" />
+    <!-- Accent color for active controls (slider, checkbox, active tab) -->
+    <SolidColorBrush x:Key="Accent" Color="#1E86D6" />
+    <SolidColorBrush x:Key="AccentHover" Color="#1570BC" />
+
+</ResourceDictionary>

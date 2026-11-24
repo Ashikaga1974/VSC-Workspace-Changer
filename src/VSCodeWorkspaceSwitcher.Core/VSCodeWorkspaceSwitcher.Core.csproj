@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Testprojekt darf interne Hilfslogik (z. B. GitStatusReader.ParseStatus) prüfen. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="VSCodeWorkspaceSwitcher.Tests" />
+  </ItemGroup>
+
+</Project>

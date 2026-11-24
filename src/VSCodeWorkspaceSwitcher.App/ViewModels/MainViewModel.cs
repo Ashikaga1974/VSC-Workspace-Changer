@@ -1,0 +1,936 @@
+using System.Collections.ObjectModel;
+using System.Runtime.InteropServices;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Mvvm;
+using VSCodeWorkspaceSwitcher.Core.Detection;
+using VSCodeWorkspaceSwitcher.Core.Git;
+using VSCodeWorkspaceSwitcher.Core.Launch;
+using VSCodeWorkspaceSwitcher.Core.Models;
+using VSCodeWorkspaceSwitcher.Core.Scanning;
+using VSCodeWorkspaceSwitcher.Core.Search;
+
+namespace VSCodeWorkspaceSwitcher.App.ViewModels;
+
+/// <summary>
+/// Main logic of the window: holds the workspace list, applies the stored customizations (name, order,
+/// hidden) and polls the open VSCode windows in a timer to mark running and the active workspace. The
+/// directory scan runs only at start and on manual refresh, while the running-state polling is cheap via
+/// window enumeration.
+/// </summary>
+public sealed class MainViewModel : ObservableObject
+{
+    // Neutral tile color when the workspace file stores no color.
+    private static readonly Brush DefaultColorBrush = CreateFrozenBrush(Color.FromRgb(0x5A, 0x5A, 0x66));
+
+    private readonly WorkspaceScanner _scanner;
+    private readonly IVSCodeWindowDetector _detector;
+    private readonly WindowActivator _activator;
+    private readonly VSCodeLauncher _launcher;
+    private readonly GitStatusReader _gitReader;
+    private readonly AppSettings _settings;
+    private readonly AppSettingsStore _settingsStore;
+    private readonly DispatcherTimer _timer;
+
+    // Git status is expensive (one process call per repo) -> poll less often than the running state.
+    private readonly DispatcherTimer _gitTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+
+    // All found workspaces (including hidden ones); Workspaces (below) is the filtered view.
+    private readonly List<WorkspaceItemViewModel> _allWorkspaces = [];
+
+    // Group VMs by group id (also the list's grouping key); survives rebuilds so the expanded state is kept.
+    // The ungrouped section has its own fixed instance.
+    private readonly Dictionary<string, WorkspaceGroupViewModel> _groupVmById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _groupSortById = new(StringComparer.Ordinal);
+    private readonly WorkspaceGroupViewModel _ungrouped;
+
+    private string _statusText = string.Empty;
+    private string _otherWindowsText = string.Empty;
+    private bool _hasOtherWindows;
+    private bool _isOtherWindowsExpanded = true;
+    private string _otherWindowsSignature = string.Empty;
+    private int _runningCount;
+    private bool _showHidden;
+    private string _searchText = string.Empty;
+
+    // Increments on every rescan so a still-running git run is discarded after a rescan.
+    private int _scanGeneration;
+    private bool _gitRefreshRunning;
+
+    // Reacts without delay to foreground changes (active workspace), instead of only polling in the timer.
+    private readonly WinEventDelegate _foregroundProc;
+    private IntPtr _foregroundHook;
+
+    /// <summary>Creates the ViewModel with its dependencies (the composition root wires them up).</summary>
+    public MainViewModel(
+        WorkspaceScanner scanner,
+        IVSCodeWindowDetector detector,
+        WindowActivator activator,
+        VSCodeLauncher launcher,
+        GitStatusReader gitReader,
+        AppSettings settings,
+        AppSettingsStore settingsStore)
+    {
+        _scanner = scanner;
+        _detector = detector;
+        _activator = activator;
+        _launcher = launcher;
+        _gitReader = gitReader;
+        _settings = settings;
+        _settingsStore = settingsStore;
+
+        // The expanded state of the ungrouped section is deliberately not persisted (no callback).
+        _ungrouped = new WorkspaceGroupViewModel(null, "Ohne Gruppe", isExpanded: true, onExpandedChanged: null);
+
+        OpenWorkspaceCommand = new RelayCommand<WorkspaceItemViewModel>(OpenWorkspace);
+        OpenEmptyWindowCommand = new RelayCommand(OpenEmptyWindow);
+        RefreshCommand = new RelayCommand(RescanWorkspaces);
+        ToggleShowHiddenCommand = new RelayCommand(() => ShowHidden = !ShowHidden);
+
+        _timer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(Math.Clamp(settings.RefreshIntervalSeconds, 1, 60)),
+        };
+        _timer.Tick += (_, _) => UpdateRunningState();
+        _gitTimer.Tick += (_, _) => _ = RefreshGitStatusAsync();
+
+        // Keep the delegate as a field so the GC does not collect it while the hook is active.
+        _foregroundProc = OnForegroundChanged;
+    }
+
+    /// <summary>Display version of the application (from the assembly, format „v1.0.0") for the header.</summary>
+    public string AppVersion
+    {
+        get
+        {
+            Version? version = typeof(MainViewModel).Assembly.GetName().Version;
+            return version is null ? string.Empty : $"v{version.Major}.{version.Minor}.{version.Build}";
+        }
+    }
+
+    /// <summary>The currently visible workspaces (filtered by hidden state).</summary>
+    public ObservableCollection<WorkspaceItemViewModel> Workspaces { get; } = [];
+
+    /// <summary>
+    /// User-defined groups (without the „Ohne Gruppe" collection section), sorted by order. Used by the
+    /// context menu for assignment and as stable grouping keys of the list.
+    /// </summary>
+    public ObservableCollection<WorkspaceGroupViewModel> Groups { get; } = [];
+
+    /// <summary>Open VSCode windows without a list entry (loose folders/unknown projects), once per folder.</summary>
+    public ObservableCollection<OtherWindowItemViewModel> OtherWindows { get; } = [];
+
+    /// <summary>Opens the given workspace in VSCode.</summary>
+    public ICommand OpenWorkspaceCommand { get; }
+
+    /// <summary>Opens a new, empty VSCode window.</summary>
+    public ICommand OpenEmptyWindowCommand { get; }
+
+    /// <summary>Searches the root directory again.</summary>
+    public ICommand RefreshCommand { get; }
+
+    /// <summary>Toggles the display of hidden workspaces.</summary>
+    public ICommand ToggleShowHiddenCommand { get; }
+
+    /// <summary>
+    /// Free text of the quick search. Non-empty restricts the list to fuzzy matches (name/display name) and
+    /// sorts by match quality instead of the normal display order.
+    /// </summary>
+    public string SearchText
+    {
+        get => _searchText;
+        set
+        {
+            if (SetProperty(ref _searchText, value ?? string.Empty))
+            {
+                ApplyFilter();
+            }
+        }
+    }
+
+    /// <summary>Whether hidden workspaces are shown (dimmed) as well.</summary>
+    public bool ShowHidden
+    {
+        get => _showHidden;
+        set
+        {
+            if (SetProperty(ref _showHidden, value))
+            {
+                ApplyFilter();
+            }
+        }
+    }
+
+    /// <summary>Status line (number of workspaces / running instances).</summary>
+    public string StatusText
+    {
+        get => _statusText;
+        private set => SetProperty(ref _statusText, value);
+    }
+
+    /// <summary>Number of currently running workspaces (for the tray badge).</summary>
+    public int RunningCount
+    {
+        get => _runningCount;
+        private set => SetProperty(ref _runningCount, value);
+    }
+
+    /// <summary>Hint line about open VSCode windows that belong to no listed workspace.</summary>
+    public string OtherWindowsText
+    {
+        get => _otherWindowsText;
+        private set => SetProperty(ref _otherWindowsText, value);
+    }
+
+    /// <summary>Whether there are open VSCode windows without a matching list entry (controls visibility).</summary>
+    public bool HasOtherWindows
+    {
+        get => _hasOtherWindows;
+        private set => SetProperty(ref _hasOtherWindows, value);
+    }
+
+    /// <summary>Whether the button list of the other VSCode instances is expanded (start: expanded).</summary>
+    public bool IsOtherWindowsExpanded
+    {
+        get => _isOtherWindowsExpanded;
+        set => SetProperty(ref _isOtherWindowsExpanded, value);
+    }
+
+    /// <summary>Raised when the number of running workspaces changes (tray update).</summary>
+    public event EventHandler? RunningCountChanged;
+
+    /// <summary>
+    /// Runs the first scan, starts the fallback polling and registers the foreground hook that updates the
+    /// active marking immediately on a window change.
+    /// </summary>
+    public void Start()
+    {
+        RescanWorkspaces();
+        _timer.Start();
+        _gitTimer.Start();
+
+        // OUTOFCONTEXT delivers the callback on this (UI) thread -> no dispatcher marshalling needed.
+        _foregroundHook = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+            IntPtr.Zero, _foregroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+    }
+
+    /// <summary>Stops polling and the foreground hook.</summary>
+    public void Stop()
+    {
+        _timer.Stop();
+        _gitTimer.Stop();
+
+        if (_foregroundHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(_foregroundHook);
+            _foregroundHook = IntPtr.Zero;
+        }
+    }
+
+    private void OnForegroundChanged(IntPtr hook, uint eventType, IntPtr handle, int idObject, int idChild, uint thread, uint time) =>
+        UpdateRunningState();
+
+    /// <summary>
+    /// Searches the configured root directory, applies the stored customizations and rebuilds the list.
+    /// Afterwards the running state is updated immediately.
+    /// </summary>
+    public void RescanWorkspaces()
+    {
+        IReadOnlyList<WorkspaceInfo> found = _scanner.Scan(_settings.RepositoryRoots);
+
+        SyncGroups();
+
+        _allWorkspaces.Clear();
+        foreach ((WorkspaceInfo info, WorkspaceOverride? ov) in found
+            .Select(info => (info, ov: GetOverride(info.FilePath)))
+            .OrderBy(x => x.ov?.SortOrder ?? int.MaxValue)
+            .ThenBy(x => x.info.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            _allWorkspaces.Add(new WorkspaceItemViewModel(
+                info,
+                // A manually set color takes precedence over the one from the workspace file.
+                BrushFromHex(ov?.ColorOverride ?? info.Color),
+                ov?.CustomName,
+                ov?.Hidden ?? false,
+                ov?.Pinned ?? false,
+                ov?.GroupId,
+                PersistName));
+        }
+
+        // New item instances -> invalidate any running git run and kick off a fresh one.
+        _scanGeneration++;
+        ApplyFilter();
+        _ = RefreshGitStatusAsync();
+    }
+
+    /// <summary>
+    /// Updates branch and dirty status of all workspaces in a git repository. The git calls run bundled in
+    /// the background (thread pool); the results are then applied on the UI thread. A still-running run is not
+    /// started again; an intervening rescan (changed generation) discards the results, since they belong to
+    /// old item instances.
+    /// </summary>
+    private async Task RefreshGitStatusAsync()
+    {
+        if (_gitRefreshRunning)
+        {
+            return;
+        }
+
+        _gitRefreshRunning = true;
+        int generation = _scanGeneration;
+        try
+        {
+            List<(WorkspaceItemViewModel Item, string Repo)> targets = _allWorkspaces
+                .Where(w => w.RepositoryPath is not null)
+                .Select(w => (w, w.RepositoryPath!))
+                .ToList();
+
+            if (targets.Count == 0)
+            {
+                return;
+            }
+
+            List<(WorkspaceItemViewModel Item, GitStatus? Status)> results = await Task.Run(() =>
+                targets
+                    .Select(t => (t.Item, Status: _gitReader.Read(t.Repo)))
+                    .ToList());
+
+            // Rescanned during the background run -> results belong to discarded items.
+            if (generation != _scanGeneration)
+            {
+                return;
+            }
+
+            foreach ((WorkspaceItemViewModel item, GitStatus? status) in results)
+            {
+                item.GitBranch = status?.Branch;
+                item.IsDirty = status?.IsDirty ?? false;
+                item.Ahead = status?.Ahead ?? 0;
+                item.Behind = status?.Behind ?? 0;
+            }
+        }
+        finally
+        {
+            _gitRefreshRunning = false;
+        }
+    }
+
+    /// <summary>
+    /// Applies scan settings (root directory, depth) changed at runtime and reloads the workspaces. Called by
+    /// the settings dialog so a changed folder takes effect immediately without a restart.
+    /// </summary>
+    public void ApplyScanSettings()
+    {
+        _scanner.MaxDepth = Math.Max(0, _settings.ScanDepth);
+        RescanWorkspaces();
+    }
+
+    /// <summary>Applies a changed refresh interval immediately to the running timer.</summary>
+    public void ApplyRefreshInterval()
+    {
+        _timer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.RefreshIntervalSeconds, 1, 60));
+    }
+
+    /// <summary>Opens the workspace in inline rename mode (called from the context menu).</summary>
+    public void BeginRename(WorkspaceItemViewModel item) => item.BeginRename();
+
+    /// <summary>Resets the workspace name to the original name.</summary>
+    public void ResetName(WorkspaceItemViewModel item) => item.ResetName();
+
+    /// <summary>Hides the workspace and persists.</summary>
+    public void HideWorkspace(WorkspaceItemViewModel item)
+    {
+        item.IsHidden = true;
+        GetOrCreateOverride(item.FilePath).Hidden = true;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>Shows the workspace again and persists.</summary>
+    public void ShowWorkspace(WorkspaceItemViewModel item)
+    {
+        item.IsHidden = false;
+        GetOrCreateOverride(item.FilePath).Hidden = false;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>Pins the workspace as a favorite (appears at the top) and persists.</summary>
+    public void PinWorkspace(WorkspaceItemViewModel item)
+    {
+        item.IsPinned = true;
+        GetOrCreateOverride(item.FilePath).Pinned = true;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>Removes the favorite pin of the workspace and persists.</summary>
+    public void UnpinWorkspace(WorkspaceItemViewModel item)
+    {
+        item.IsPinned = false;
+        GetOrCreateOverride(item.FilePath).Pinned = false;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Sets a manual tile color (#RRGGBB), applies it immediately and persists. Overrides the color read from
+    /// the workspace file.
+    /// </summary>
+    public void SetWorkspaceColor(WorkspaceItemViewModel item, string hex)
+    {
+        GetOrCreateOverride(item.FilePath).ColorOverride = hex;
+        item.ColorBrush = BrushFromHex(hex);
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Removes the manual color and restores the color from the workspace file (or the default).
+    /// </summary>
+    public void ResetWorkspaceColor(WorkspaceItemViewModel item)
+    {
+        GetOrCreateOverride(item.FilePath).ColorOverride = null;
+        string? fileColor = WorkspaceColorExtractor.Extract(item.FilePath);
+        item.ColorBrush = BrushFromHex(fileColor);
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Moves a workspace in the base order in front of the target item and saves the complete order. The
+    /// sorting deliberately acts on the stored base order, not on the visual „open first" display. Only useful
+    /// in normal mode (without hidden ones shown).
+    /// </summary>
+    public void MoveWorkspace(WorkspaceItemViewModel item, WorkspaceItemViewModel target)
+    {
+        if (ReferenceEquals(item, target))
+        {
+            return;
+        }
+
+        int from = _allWorkspaces.IndexOf(item);
+        int to = _allWorkspaces.IndexOf(target);
+        if (from < 0 || to < 0)
+        {
+            return;
+        }
+
+        _allWorkspaces.RemoveAt(from);
+        if (from < to)
+        {
+            // Removing before the target shifts its index one forward.
+            to--;
+        }
+
+        _allWorkspaces.Insert(to, item);
+
+        SaveOrder();
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Builds the visible list from all workspaces using the hidden filter. Open workspaces are pulled to the
+    /// top (purely visual – the stored order in <see cref="_allWorkspaces"/> stays untouched).
+    /// </summary>
+    private void ApplyFilter()
+    {
+        Workspaces.Clear();
+        foreach (WorkspaceItemViewModel item in GetVisibleInDisplayOrder())
+        {
+            Workspaces.Add(item);
+        }
+
+        UpdateRunningState();
+    }
+
+    /// <summary>
+    /// Visible workspaces in display order: favorites at the very top (open first), then the remaining open
+    /// ones, then the rest – within each group stable in the stored base order (OrderBy is stable). With an
+    /// active search this order yields to match quality (fuzzy score).
+    /// </summary>
+    private IEnumerable<WorkspaceItemViewModel> GetVisibleInDisplayOrder()
+    {
+        IEnumerable<WorkspaceItemViewModel> visible = _allWorkspaces
+            .Where(item => _showHidden || !item.IsHidden);
+
+        if (string.IsNullOrWhiteSpace(_searchText))
+        {
+            // First by group (stored order; „Ohne Gruppe" last), within it favorites/open on top. OrderBy is
+            // stable -> within equal keys the base order is preserved.
+            List<WorkspaceItemViewModel> ordered = visible
+                .OrderBy(GroupSortKey)
+                .ThenBy(DisplayRank)
+                .ToList();
+
+            // Update the list's grouping key (reference per group constant -> correct groups).
+            foreach (WorkspaceItemViewModel item in ordered)
+            {
+                item.Group = GroupVmFor(item.GroupId);
+            }
+
+            return ordered;
+        }
+
+        string query = _searchText.Trim();
+        return visible
+            .Select(item => (item, score: BestMatchScore(item, query)))
+            .Where(x => x.score > int.MinValue)
+            .OrderByDescending(x => x.score)
+            .ThenBy(x => x.item.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(x => x.item);
+    }
+
+    /// <summary>
+    /// Best fuzzy score of a workspace for the query – measured over display name and original name, so both
+    /// renamed and original workspaces are found.
+    /// </summary>
+    private static int BestMatchScore(WorkspaceItemViewModel item, string query) =>
+        Math.Max(FuzzyMatcher.Score(item.DisplayName, query), FuzzyMatcher.Score(item.Name, query));
+
+    /// <summary>
+    /// Display rank of a workspace: favorites before non-favorites, within both open before closed. Yields
+    /// the order favorite+open, favorite+closed, open, rest.
+    /// </summary>
+    private static int DisplayRank(WorkspaceItemViewModel item) =>
+        (item.IsPinned ? 0 : 2) + (item.IsRunning ? 0 : 1);
+
+    /// <summary>
+    /// Pulls open workspaces visually to the top in the already-built list without rebuilding it (minimal
+    /// move operations – avoids flicker and focus loss). Does not run while an entry is being renamed inline,
+    /// so the editor does not lose focus.
+    /// </summary>
+    private void HoistRunningToTop()
+    {
+        // With an active search, match quality determines the order – hoisting open workspaces would mess it
+        // up and shift the keyboard selection.
+        if (!string.IsNullOrWhiteSpace(_searchText))
+        {
+            return;
+        }
+
+        if (_allWorkspaces.Any(item => item.IsEditing))
+        {
+            return;
+        }
+
+        List<WorkspaceItemViewModel> desired = GetVisibleInDisplayOrder().ToList();
+        if (desired.Count != Workspaces.Count)
+        {
+            return;
+        }
+
+        for (int i = 0; i < desired.Count; i++)
+        {
+            if (!ReferenceEquals(Workspaces[i], desired[i]))
+            {
+                Workspaces.Move(Workspaces.IndexOf(desired[i]), i);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes the current base order (<see cref="_allWorkspaces"/>) into the overrides and persists, so a
+    /// later rescan keeps the order.
+    /// </summary>
+    private void SaveOrder()
+    {
+        for (int i = 0; i < _allWorkspaces.Count; i++)
+        {
+            GetOrCreateOverride(_allWorkspaces[i].FilePath).SortOrder = i;
+        }
+
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>Persists the (changed) display name of a workspace.</summary>
+    private void PersistName(WorkspaceItemViewModel item)
+    {
+        GetOrCreateOverride(item.FilePath).CustomName = item.CustomName;
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Queries the open VSCode windows and marks per workspace whether it is running or in the foreground.
+    /// </summary>
+    private void UpdateRunningState()
+    {
+        IReadOnlyList<VSCodeWindow> windows = _detector.GetOpenWindows();
+
+        var running = windows
+            .Select(w => w.RootName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var foreground = windows
+            .Where(w => w.IsForeground)
+            .Select(w => w.RootName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        int runningCount = 0;
+        foreach (WorkspaceItemViewModel item in _allWorkspaces)
+        {
+            // Match on the original name (= file name), not on the custom display name.
+            item.IsRunning = running.Contains(item.Name);
+            item.IsForeground = foreground.Contains(item.Name);
+            if (item.IsRunning)
+            {
+                runningCount++;
+            }
+        }
+
+        if (RunningCount != runningCount)
+        {
+            RunningCount = runningCount;
+            RunningCountChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        UpdateGroupRunningState();
+
+        // Pull open workspaces visually to the top; no-op when the order already fits.
+        HoistRunningToTop();
+
+        // Open VSCode windows that belong to no listed workspace (loose folders/unknown projects). Only the
+        // first window per folder name, so multiple windows of the same folder appear only once – empty
+        // windows (same generic name) stay individual, however, since each is a standalone window. Matched
+        // against all known workspaces including hidden ones.
+        var known = _allWorkspaces
+            .Select(w => w.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        List<VSCodeWindow> others = windows
+            .Where(w => !known.Contains(w.RootName))
+            .GroupBy(w => w.RootName, StringComparer.OrdinalIgnoreCase)
+            .SelectMany(g => string.Equals(g.Key, WindowTitleParser.EmptyWindowName, StringComparison.OrdinalIgnoreCase)
+                ? g                                             // empty windows: show each individually
+                : (IEnumerable<VSCodeWindow>)[g.First()])       // named folder: only one entry
+            .ToList();
+
+        UpdateOtherWindows(others);
+
+        int otherCount = others.Count;
+        HasOtherWindows = otherCount > 0;
+        OtherWindowsText = otherCount == 1
+            ? "1 weiteres VSCode-Fenster offen"
+            : $"{otherCount} weitere VSCode-Fenster offen";
+
+        int hiddenCount = _allWorkspaces.Count(w => w.IsHidden);
+        StatusText = hiddenCount > 0
+            ? $"{Workspaces.Count} sichtbar · {runningCount} offen · {hiddenCount} ausgeblendet"
+            : $"{Workspaces.Count} Workspaces · {runningCount} offen";
+    }
+
+    /// <summary>
+    /// Rebuilds the button list of the other instances only on an actual change (signature from
+    /// handle+folder name), so the frequent polling causes no flicker and no command rebuild.
+    /// </summary>
+    private void UpdateOtherWindows(IReadOnlyList<VSCodeWindow> others)
+    {
+        // Rebuild only on a changed window list (handle+folder name). The foreground state is deliberately NOT
+        // included in the signature, since it changes often without changing the list – it is therefore
+        // updated below independently of the rebuild.
+        string signature = string.Join("|", others.Select(w => $"{w.Handle}:{w.RootName}"));
+        if (signature != _otherWindowsSignature)
+        {
+            _otherWindowsSignature = signature;
+
+            OtherWindows.Clear();
+            foreach (VSCodeWindow window in others)
+            {
+                OtherWindows.Add(new OtherWindowItemViewModel(window.RootName, window.Handle, ActivateWindow));
+            }
+        }
+
+        // Sync the foreground marking (blue) of the foreign-window tiles – matched via the handle.
+        var foregroundHandles = others
+            .Where(w => w.IsForeground)
+            .Select(w => w.Handle)
+            .ToHashSet();
+        foreach (OtherWindowItemViewModel item in OtherWindows)
+        {
+            item.IsForeground = foregroundHandles.Contains(item.Handle);
+        }
+    }
+
+    /// <summary>Brings the window of another instance to the foreground.</summary>
+    private void ActivateWindow(IntPtr handle) => _activator.Activate(handle);
+
+    private void OpenWorkspace(WorkspaceItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        // If the workspace is already open, activate the existing window immediately (instead of starting code
+        // again). The match runs on the original name (= window rootName), not the display name.
+        VSCodeWindow? openWindow = _detector.GetOpenWindows()
+            .FirstOrDefault(w => string.Equals(w.RootName, item.Name, StringComparison.OrdinalIgnoreCase));
+        if (openWindow is not null && _activator.Activate(openWindow.Handle))
+        {
+            return;
+        }
+
+        try
+        {
+            _launcher.OpenWorkspace(item.FilePath);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException or System.IO.IOException)
+        {
+            StatusText = $"Öffnen fehlgeschlagen: {ex.Message}";
+        }
+    }
+
+    /// <summary>Opens a new, empty VSCode window (without a workspace).</summary>
+    private void OpenEmptyWindow()
+    {
+        try
+        {
+            _launcher.OpenEmptyWindow();
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.IOException)
+        {
+            StatusText = $"Öffnen fehlgeschlagen: {ex.Message}";
+        }
+    }
+
+    private WorkspaceOverride? GetOverride(string filePath) =>
+        _settings.WorkspaceOverrides.GetValueOrDefault(filePath);
+
+    private WorkspaceOverride GetOrCreateOverride(string filePath)
+    {
+        if (!_settings.WorkspaceOverrides.TryGetValue(filePath, out WorkspaceOverride? ov))
+        {
+            ov = new WorkspaceOverride();
+            _settings.WorkspaceOverrides[filePath] = ov;
+        }
+
+        return ov;
+    }
+
+    // --- Groups ---
+
+    /// <summary>
+    /// Aligns the group VMs with the stored groups: adds new ones, removes deleted ones and updates
+    /// names/order. Existing VMs are reused so the expanded state is kept across rebuilds.
+    /// </summary>
+    private void SyncGroups()
+    {
+        List<WorkspaceGroup> ordered = _settings.Groups
+            .OrderBy(g => g.SortOrder)
+            .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var liveIds = ordered.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (string staleId in _groupVmById.Keys.Where(id => !liveIds.Contains(id)).ToList())
+        {
+            _groupVmById.Remove(staleId);
+        }
+
+        _groupSortById.Clear();
+        Groups.Clear();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            WorkspaceGroup group = ordered[i];
+            _groupSortById[group.Id] = i;
+
+            if (!_groupVmById.TryGetValue(group.Id, out WorkspaceGroupViewModel? vm))
+            {
+                vm = new WorkspaceGroupViewModel(group.Id, group.Name, !group.Collapsed, PersistGroupExpanded);
+                _groupVmById[group.Id] = vm;
+            }
+            else
+            {
+                vm.DisplayName = group.Name;
+            }
+
+            Groups.Add(vm);
+        }
+    }
+
+    /// <summary>
+    /// Aggregates the running state per group: a section header shows the „running" dot as soon as at least
+    /// one workspace of the group is open. First resets all groups, then marks those with running entries
+    /// (including the ungrouped section).
+    /// </summary>
+    private void UpdateGroupRunningState()
+    {
+        foreach (WorkspaceGroupViewModel vm in _groupVmById.Values)
+        {
+            vm.HasRunning = false;
+        }
+
+        _ungrouped.HasRunning = false;
+
+        foreach (WorkspaceItemViewModel item in _allWorkspaces)
+        {
+            if (item.IsRunning)
+            {
+                GroupVmFor(item.GroupId).HasRunning = true;
+            }
+        }
+    }
+
+    /// <summary>Sort key of a workspace by group; unassigned ones end up last.</summary>
+    private int GroupSortKey(WorkspaceItemViewModel item) =>
+        item.GroupId is string id && _groupSortById.TryGetValue(id, out int order) ? order : int.MaxValue;
+
+    /// <summary>Group VM for a group id; unknown/null ids return the ungrouped section.</summary>
+    private WorkspaceGroupViewModel GroupVmFor(string? groupId) =>
+        groupId is string id && _groupVmById.TryGetValue(id, out WorkspaceGroupViewModel? vm) ? vm : _ungrouped;
+
+    /// <summary>Persists the changed expanded state of a group.</summary>
+    private void PersistGroupExpanded(WorkspaceGroupViewModel vm)
+    {
+        WorkspaceGroup? group = _settings.Groups.FirstOrDefault(g => g.Id == vm.Id);
+        if (group is not null)
+        {
+            group.Collapsed = !vm.IsExpanded;
+            _settingsStore.Save(_settings);
+        }
+    }
+
+    /// <summary>Assigns the workspace to the chosen group and rebuilds the display.</summary>
+    public void AssignToGroup(WorkspaceItemViewModel item, WorkspaceGroupViewModel group)
+    {
+        item.GroupId = group.Id;
+        GetOrCreateOverride(item.FilePath).GroupId = group.Id;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>Removes the workspace from its group (the „Ohne Gruppe" section).</summary>
+    public void RemoveFromGroup(WorkspaceItemViewModel item)
+    {
+        item.GroupId = null;
+        GetOrCreateOverride(item.FilePath).GroupId = null;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Creates a new group with the name and assigns the workspace to it. An empty name is ignored; an
+    /// already existing name (case-insensitive) is reused.
+    /// </summary>
+    public void CreateGroupAndAssign(WorkspaceItemViewModel item, string name)
+    {
+        string trimmed = name.Trim();
+        if (trimmed.Length == 0)
+        {
+            return;
+        }
+
+        WorkspaceGroup? existing = _settings.Groups
+            .FirstOrDefault(g => string.Equals(g.Name, trimmed, StringComparison.CurrentCultureIgnoreCase));
+
+        string groupId;
+        if (existing is not null)
+        {
+            groupId = existing.Id;
+        }
+        else
+        {
+            int nextOrder = _settings.Groups.Count == 0 ? 0 : _settings.Groups.Max(g => g.SortOrder) + 1;
+            var group = new WorkspaceGroup { Name = trimmed, SortOrder = nextOrder };
+            _settings.Groups.Add(group);
+            groupId = group.Id;
+            SyncGroups();
+        }
+
+        item.GroupId = groupId;
+        GetOrCreateOverride(item.FilePath).GroupId = groupId;
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>Renames a group (empty name is ignored) and updates the heading.</summary>
+    public void RenameGroup(WorkspaceGroupViewModel group, string newName)
+    {
+        string trimmed = newName.Trim();
+        WorkspaceGroup? stored = group.Id is string id
+            ? _settings.Groups.FirstOrDefault(g => g.Id == id)
+            : null;
+        if (trimmed.Length == 0 || stored is null)
+        {
+            return;
+        }
+
+        stored.Name = trimmed;
+        group.DisplayName = trimmed;
+        _settingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Dissolves a group: removes it and resets the assignment of its workspaces (the „Ohne Gruppe" section).
+    /// The workspaces themselves are kept.
+    /// </summary>
+    public void DeleteGroup(WorkspaceGroupViewModel group)
+    {
+        if (group.Id is not string id)
+        {
+            return;
+        }
+
+        _settings.Groups.RemoveAll(g => g.Id == id);
+        foreach (WorkspaceOverride ov in _settings.WorkspaceOverrides.Values.Where(o => o.GroupId == id))
+        {
+            ov.GroupId = null;
+        }
+
+        foreach (WorkspaceItemViewModel item in _allWorkspaces.Where(w => w.GroupId == id))
+        {
+            item.GroupId = null;
+        }
+
+        SyncGroups();
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Creates a frozen brush from a hex value (#RGB/#RRGGBB) or returns the neutral default color when the
+    /// value is missing or invalid.
+    /// </summary>
+    private static Brush BrushFromHex(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return DefaultColorBrush;
+        }
+
+        try
+        {
+            if (ColorConverter.ConvertFromString(hex) is Color color)
+            {
+                return CreateFrozenBrush(color);
+            }
+        }
+        catch (FormatException)
+        {
+            // Invalid color value -> default.
+        }
+
+        return DefaultColorBrush;
+    }
+
+    private static Brush CreateFrozenBrush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    // --- Foreground hook (immediate active marking on a window change) ---
+
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    private const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+
+    private delegate void WinEventDelegate(
+        IntPtr hook, uint eventType, IntPtr handle, int idObject, int idChild, uint thread, uint time);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWinEventHook(
+        uint eventMin, uint eventMax, IntPtr moduleHandle, WinEventDelegate callback,
+        uint processId, uint threadId, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWinEvent(IntPtr hook);
+}

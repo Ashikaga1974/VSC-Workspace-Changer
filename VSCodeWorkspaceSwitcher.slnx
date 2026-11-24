@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VSCodeWorkspaceSwitcher.App/VSCodeWorkspaceSwitcher.App.csproj" />
+    <Project Path="src/VSCodeWorkspaceSwitcher.Core/VSCodeWorkspaceSwitcher.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VSCodeWorkspaceSwitcher.Tests/VSCodeWorkspaceSwitcher.Tests.csproj" />
+  </Folder>
+</Solution>

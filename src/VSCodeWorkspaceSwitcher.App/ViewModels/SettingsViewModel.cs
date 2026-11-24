@@ -1,0 +1,565 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Input;
+using Microsoft.Win32;
+using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Mvvm;
+using VSCodeWorkspaceSwitcher.App.Theming;
+
+namespace VSCodeWorkspaceSwitcher.App.ViewModels;
+
+/// <summary>A selectable theme option for the selection list in the settings dialog.</summary>
+public sealed record ThemeOption(string Label, ThemePreference Value);
+
+/// <summary>A selectable side option (hide/start) for the selection list in the settings dialog.</summary>
+public sealed record HideSideOption(string Label, HideSide Value);
+
+/// <summary>
+/// Logic of the settings dialog. Applies every change immediately (consistent with the former tray behavior):
+/// simple values are written straight to the settings and saved, stateful options go through
+/// <see cref="SettingsActions"/> so the app's normalization logic (mutual exclusion, autostart, theme) is
+/// reused.
+/// Exception: layout-affecting values (window height, max entry counts) are saved immediately, but the window
+/// is rescaled only when the dialog closes (<see cref="ApplyPendingLayout"/>), so the window does not jump
+/// live on every keystroke while editing.
+/// </summary>
+public sealed class SettingsViewModel : ObservableObject
+{
+    private readonly AppSettings _settings;
+    private readonly AppSettingsStore _settingsStore;
+    private readonly SettingsActions _actions;
+
+    // Suppresses write-back/apply while the properties are loaded from the settings.
+    private bool _loading;
+
+    // Notes that a layout change (window height/max entry counts) is pending. The window is rescaled only
+    // when the dialog closes, so it does not jump live on every keystroke.
+    private bool _layoutApplyPending;
+
+    /// <summary>Creates the ViewModel and loads the current values from the settings.</summary>
+    public SettingsViewModel(AppSettings settings, AppSettingsStore settingsStore, SettingsActions actions)
+    {
+        _settings = settings;
+        _settingsStore = settingsStore;
+        _actions = actions;
+
+        AddRootCommand = new RelayCommand(AddRoot);
+        ResetCommand = new RelayCommand(Reset);
+        StartCaptureGestureCommand = new RelayCommand(StartCaptureGesture);
+
+        LoadFromSettings();
+    }
+
+    /// <summary>The configured scan root directories.</summary>
+    public ObservableCollection<RootFolderViewModel> RepositoryRoots { get; } = [];
+
+    /// <summary>The selectable color scheme options (System follows Windows).</summary>
+    public IReadOnlyList<ThemeOption> ThemeOptions { get; } =
+    [
+        new("System (Windows)", ThemePreference.System),
+        new("Hell", ThemePreference.Light),
+        new("Dunkel", ThemePreference.Dark),
+    ];
+
+    /// <summary>The selectable sides for hiding and the start position.</summary>
+    public IReadOnlyList<HideSideOption> HideSideOptions { get; } =
+    [
+        new("Rechts", HideSide.Right),
+        new("Links", HideSide.Left),
+    ];
+
+    private HideSide _selectedHideSide;
+
+    /// <summary>Chosen side for hiding and the start position.</summary>
+    public HideSide SelectedHideSide
+    {
+        get => _selectedHideSide;
+        set
+        {
+            if (SetProperty(ref _selectedHideSide, value) && !_loading)
+            {
+                _actions.SetHideSide(value);
+            }
+        }
+    }
+
+    private ThemePreference _selectedTheme;
+
+    /// <summary>Chosen color scheme.</summary>
+    public ThemePreference SelectedTheme
+    {
+        get => _selectedTheme;
+        set
+        {
+            if (SetProperty(ref _selectedTheme, value) && !_loading)
+            {
+                _actions.SetTheme(value);
+            }
+        }
+    }
+
+    private bool _autostart;
+
+    /// <summary>Whether the application starts with Windows.</summary>
+    public bool Autostart
+    {
+        get => _autostart;
+        set
+        {
+            if (SetProperty(ref _autostart, value) && !_loading)
+            {
+                _actions.SetAutostart(value);
+                // Read back the actual state (SetAutostart can fail on an error).
+                _loading = true;
+                Autostart = _actions.GetAutostart();
+                _loading = false;
+            }
+        }
+    }
+
+    private bool _topmost;
+
+    /// <summary>Whether the window always stays on top. Mutually exclusive with <see cref="AutoHide"/>.</summary>
+    public bool Topmost
+    {
+        get => _topmost;
+        set
+        {
+            if (SetProperty(ref _topmost, value) && !_loading)
+            {
+                _actions.SetTopmost(value);
+                ReloadMutualExclusive();
+            }
+        }
+    }
+
+    private bool _autoHide;
+
+    /// <summary>Whether the window is hidden to the right edge. Mutually exclusive with <see cref="Topmost"/>.</summary>
+    public bool AutoHide
+    {
+        get => _autoHide;
+        set
+        {
+            if (SetProperty(ref _autoHide, value) && !_loading)
+            {
+                _actions.SetAutoHide(value);
+                ReloadMutualExclusive();
+            }
+        }
+    }
+
+    private bool _taskbarMode;
+
+    /// <summary>
+    /// Whether the elongated window at the bottom edge (instead of the vertical widget) is shown. Triggers
+    /// the window swap when toggled.
+    /// </summary>
+    public bool TaskbarMode
+    {
+        get => _taskbarMode;
+        set
+        {
+            if (SetProperty(ref _taskbarMode, value))
+            {
+                OnPropertyChanged(nameof(IsVerticalMode));
+                if (!_loading)
+                {
+                    _actions.SetTaskbarMode(value);
+                }
+            }
+        }
+    }
+
+    /// <summary>Inverse of <see cref="TaskbarMode"/>: true in vertical mode. For graying out the options in
+    /// the dialog that only work there.</summary>
+    public bool IsVerticalMode => !_taskbarMode;
+
+    private double _taskbarBottomGap;
+
+    /// <summary>Gap of the elongated window to the bottom edge (above the taskbar).</summary>
+    public double TaskbarBottomGap
+    {
+        get => _taskbarBottomGap;
+        set
+        {
+            if (SetProperty(ref _taskbarBottomGap, value) && !_loading)
+            {
+                _settings.TaskbarBottomGap = value;
+                _settingsStore.Save(_settings);
+                _layoutApplyPending = true;
+            }
+        }
+    }
+
+    private double _taskbarSideGap;
+
+    /// <summary>Side gap of the elongated window to the left and right edges.</summary>
+    public double TaskbarSideGap
+    {
+        get => _taskbarSideGap;
+        set
+        {
+            if (SetProperty(ref _taskbarSideGap, value) && !_loading)
+            {
+                _settings.TaskbarSideGap = value;
+                _settingsStore.Save(_settings);
+                _layoutApplyPending = true;
+            }
+        }
+    }
+
+    private int _scanDepth;
+
+    /// <summary>Search depth below the root directory (0 = top level only).</summary>
+    public int ScanDepth
+    {
+        get => _scanDepth;
+        set
+        {
+            if (SetProperty(ref _scanDepth, value) && !_loading)
+            {
+                _settings.ScanDepth = value;
+                _settingsStore.Save(_settings);
+                _actions.ApplyScanSettings();
+            }
+        }
+    }
+
+    private int _refreshIntervalSeconds;
+
+    /// <summary>Interval (seconds) at which the active/running workspace is re-checked.</summary>
+    public int RefreshIntervalSeconds
+    {
+        get => _refreshIntervalSeconds;
+        set
+        {
+            if (SetProperty(ref _refreshIntervalSeconds, value) && !_loading)
+            {
+                _settings.RefreshIntervalSeconds = value;
+                _settingsStore.Save(_settings);
+                _actions.ApplyRefreshInterval();
+            }
+        }
+    }
+
+    private bool _revealOnCtrlClick;
+
+    /// <summary>Whether a system-wide modifier+click reveals the hidden widget at the mouse position.</summary>
+    public bool RevealOnCtrlClick
+    {
+        get => _revealOnCtrlClick;
+        set
+        {
+            if (SetProperty(ref _revealOnCtrlClick, value) && !_loading)
+            {
+                _actions.SetRevealOnCtrlClick(value);
+            }
+        }
+    }
+
+    private RevealModifierKeys _revealModifiers;
+    private RevealMouseButton _revealMouseButton;
+
+    private string _revealGestureText = string.Empty;
+
+    /// <summary>Readable display of the currently set reveal combination (e.g. „Strg + Linksklick").</summary>
+    public string RevealGestureText
+    {
+        get => _revealGestureText;
+        private set => SetProperty(ref _revealGestureText, value);
+    }
+
+    private bool _isCapturingGesture;
+
+    /// <summary>Whether a new combination is currently being captured (affects text and activation in the UI).</summary>
+    public bool IsCapturingGesture
+    {
+        get => _isCapturingGesture;
+        private set => SetProperty(ref _isCapturingGesture, value);
+    }
+
+    /// <summary>Starts the capture mode for the reveal combination.</summary>
+    public ICommand StartCaptureGestureCommand { get; }
+
+    /// <summary>Activates the capture mode; the settings window then intercepts the next combination.</summary>
+    private void StartCaptureGesture() => IsCapturingGesture = true;
+
+    /// <summary>
+    /// Adopts a captured combination (at least one modifier required) and saves it immediately. Called by the
+    /// settings window once the user has performed modifier+click.
+    /// </summary>
+    public void CommitGesture(RevealModifierKeys modifiers, RevealMouseButton button)
+    {
+        if (modifiers == RevealModifierKeys.None)
+        {
+            return;
+        }
+
+        _revealModifiers = modifiers;
+        _revealMouseButton = button;
+        IsCapturingGesture = false;
+        RevealGestureText = RevealGesture.Describe(modifiers, button);
+        _actions.SetRevealGesture(modifiers, button);
+    }
+
+    /// <summary>Cancels the capture without changing the existing combination (e.g. on Esc).</summary>
+    public void CancelCaptureGesture() => IsCapturingGesture = false;
+
+    private double _windowHeight;
+
+    /// <summary>Fixed total height of the window (pixels).</summary>
+    public double WindowHeight
+    {
+        get => _windowHeight;
+        set
+        {
+            if (SetProperty(ref _windowHeight, value) && !_loading)
+            {
+                _settings.WindowHeight = value;
+                _settingsStore.Save(_settings);
+                // Defer rescaling until the dialog closes (see ApplyPendingLayout).
+                _layoutApplyPending = true;
+            }
+        }
+    }
+
+    private int _maxOtherWindowEntries;
+
+    /// <summary>Max entries of the list of other VSCode windows before it scrolls.</summary>
+    public int MaxOtherWindowEntries
+    {
+        get => _maxOtherWindowEntries;
+        set
+        {
+            if (SetProperty(ref _maxOtherWindowEntries, value) && !_loading)
+            {
+                _settings.MaxOtherWindowEntries = value;
+                _settingsStore.Save(_settings);
+                // Defer rescaling until the dialog closes (see ApplyPendingLayout).
+                _layoutApplyPending = true;
+            }
+        }
+    }
+
+    private double _opacity;
+
+    /// <summary>Opacity of the window (0.3 to 1.0).</summary>
+    public double Opacity
+    {
+        get => _opacity;
+        set
+        {
+            double clamped = Math.Clamp(value, 0.3, 1.0);
+            if (SetProperty(ref _opacity, clamped) && !_loading)
+            {
+                _settings.Opacity = clamped;
+                _settingsStore.Save(_settings);
+                _actions.ApplyOpacity(clamped);
+            }
+        }
+    }
+
+    private bool _isTokenMonitorRunning;
+
+    /// <summary>
+    /// Whether the configured monitor process is currently running. Only then is the stacking option useful
+    /// at all and shown in the dialog. Without a running process it would have no effect.
+    /// </summary>
+    public bool IsTokenMonitorRunning
+    {
+        get => _isTokenMonitorRunning;
+        private set => SetProperty(ref _isTokenMonitorRunning, value);
+    }
+
+    /// <summary>Checks whether at least one process with the configured name (without .exe) is running.</summary>
+    private bool CheckTokenMonitorRunning()
+    {
+        string name = _settings.TokenMonitorProcessName;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        System.Diagnostics.Process[] processes = System.Diagnostics.Process.GetProcessesByName(name);
+        try
+        {
+            return processes.Length > 0;
+        }
+        finally
+        {
+            foreach (System.Diagnostics.Process process in processes)
+            {
+                process.Dispose();
+            }
+        }
+    }
+
+    private bool _tokenMonitorStackingEnabled;
+
+    /// <summary>Whether the window automatically stacks on top of the external monitor widget (Side=Right only).</summary>
+    public bool TokenMonitorStackingEnabled
+    {
+        get => _tokenMonitorStackingEnabled;
+        set
+        {
+            if (SetProperty(ref _tokenMonitorStackingEnabled, value) && !_loading)
+            {
+                _settings.TokenMonitorStackingEnabled = value;
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
+    private string _tokenMonitorProcessName = string.Empty;
+
+    /// <summary>Process name (without .exe) of the monitor widget to stack over.</summary>
+    public string TokenMonitorProcessName
+    {
+        get => _tokenMonitorProcessName;
+        set
+        {
+            if (SetProperty(ref _tokenMonitorProcessName, value) && !_loading)
+            {
+                _settings.TokenMonitorProcessName = value.Trim();
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
+    private string _tokenMonitorWindowTitle = string.Empty;
+
+    /// <summary>Window title of the monitor widget (checked in addition to the process).</summary>
+    public string TokenMonitorWindowTitle
+    {
+        get => _tokenMonitorWindowTitle;
+        set
+        {
+            if (SetProperty(ref _tokenMonitorWindowTitle, value) && !_loading)
+            {
+                _settings.TokenMonitorWindowTitle = value.Trim();
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
+    /// <summary>Opens a folder picker dialog and adds the chosen path as a root directory.</summary>
+    public ICommand AddRootCommand { get; }
+
+    /// <summary>Resets all settings to default (with confirmation via the app).</summary>
+    public ICommand ResetCommand { get; }
+
+    /// <summary>
+    /// Loads all values from the settings into the properties without triggering apply callbacks. Used
+    /// initially and after a reset so the dialog shows the real state.
+    /// </summary>
+    public void LoadFromSettings()
+    {
+        _loading = true;
+
+        SelectedTheme = _settings.Theme;
+        Autostart = _actions.GetAutostart();
+        Topmost = _settings.Topmost;
+        AutoHide = _settings.AutoHide;
+        SelectedHideSide = _settings.HideSide;
+        TaskbarMode = _settings.TaskbarMode;
+        TaskbarBottomGap = _settings.TaskbarBottomGap;
+        TaskbarSideGap = _settings.TaskbarSideGap;
+        RevealOnCtrlClick = _settings.RevealOnCtrlClick;
+        _revealModifiers = _settings.RevealModifiers;
+        _revealMouseButton = _settings.RevealMouseButton;
+        RevealGestureText = RevealGesture.Describe(_revealModifiers, _revealMouseButton);
+        IsCapturingGesture = false;
+        WindowHeight = _settings.WindowHeight;
+        MaxOtherWindowEntries = _settings.MaxOtherWindowEntries;
+        ScanDepth = _settings.ScanDepth;
+        RefreshIntervalSeconds = _settings.RefreshIntervalSeconds;
+        Opacity = _settings.Opacity;
+        TokenMonitorStackingEnabled = _settings.TokenMonitorStackingEnabled;
+        TokenMonitorProcessName = _settings.TokenMonitorProcessName;
+        TokenMonitorWindowTitle = _settings.TokenMonitorWindowTitle;
+        IsTokenMonitorRunning = CheckTokenMonitorRunning();
+
+        RepositoryRoots.Clear();
+        foreach (string root in _settings.RepositoryRoots)
+        {
+            RepositoryRoots.Add(new RootFolderViewModel(root, RemoveRoot));
+        }
+
+        _loading = false;
+    }
+
+    /// <summary>
+    /// Applies a deferred layout change (window height, max entry counts) to the running window. Called when
+    /// the dialog closes – so the window does not scale with every keystroke but only when leaving the
+    /// settings. The value itself was already saved on change.
+    /// </summary>
+    public void ApplyPendingLayout()
+    {
+        if (!_layoutApplyPending)
+        {
+            return;
+        }
+
+        _layoutApplyPending = false;
+        _actions.ApplyLayout();
+    }
+
+    /// <summary>Opens the folder picker and adds the chosen folder as a root (without duplicates).</summary>
+    private void AddRoot()
+    {
+        string initial = RepositoryRoots.Select(r => r.Path).FirstOrDefault(Directory.Exists) ?? string.Empty;
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Ordner mit Workspaces hinzufügen",
+            InitialDirectory = initial,
+        };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        string chosen = dialog.FolderName;
+        bool alreadyPresent = RepositoryRoots.Any(r => string.Equals(r.Path, chosen, StringComparison.OrdinalIgnoreCase));
+        if (alreadyPresent)
+        {
+            return;
+        }
+
+        RepositoryRoots.Add(new RootFolderViewModel(chosen, RemoveRoot));
+        ApplyRoots();
+    }
+
+    /// <summary>Removes a root folder and applies the changed list.</summary>
+    private void RemoveRoot(RootFolderViewModel root)
+    {
+        if (RepositoryRoots.Remove(root))
+        {
+            ApplyRoots();
+        }
+    }
+
+    /// <summary>Writes the current folder list into the settings, saves and reloads the workspaces.</summary>
+    private void ApplyRoots()
+    {
+        _settings.RepositoryRoots = RepositoryRoots.Select(r => r.Path).ToList();
+        _settingsStore.Save(_settings);
+        _actions.Rescan();
+    }
+
+    /// <summary>Mirrors Topmost/AutoHide back after a change, since they are mutually exclusive.</summary>
+    private void ReloadMutualExclusive()
+    {
+        _loading = true;
+        Topmost = _settings.Topmost;
+        AutoHide = _settings.AutoHide;
+        _loading = false;
+    }
+
+    private void Reset()
+    {
+        _actions.ResetAll();
+        LoadFromSettings();
+    }
+}

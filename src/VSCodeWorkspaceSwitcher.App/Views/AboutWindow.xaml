@@ -1,0 +1,70 @@
+<Window x:Class="VSCodeWorkspaceSwitcher.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Info"
+        Width="300" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual">
+
+    <Border CornerRadius="12" Background="{DynamicResource CardBackground}"
+            BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1"
+            Padding="14,12">
+        <StackPanel>
+
+            <!-- Header -->
+            <Grid Margin="0,0,0,12">
+                <TextBlock Text="Info" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                <Button Content="&#x2715;" HorizontalAlignment="Right" Click="OnClose"
+                        Width="18" Height="18" Padding="0" Cursor="Hand"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource TextSecondary}" FontSize="11" />
+            </Grid>
+
+            <!-- Product name -->
+            <TextBlock Text="VSCode Workspaces" FontSize="14" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,10" />
+
+            <!-- Details: label on the left, value on the right -->
+            <Grid Margin="0,0,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" Margin="0,0,12,4"
+                           Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Version}" Margin="0,0,0,4"
+                           Foreground="{DynamicResource TextPrimary}" FontSize="12" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Hersteller" Margin="0,0,12,4"
+                           Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Manufacturer}" Margin="0,0,0,4"
+                           Foreground="{DynamicResource TextPrimary}" FontSize="12" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Webseite" Margin="0,0,12,4"
+                           Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,0,0,4" FontSize="12">
+                    <Hyperlink NavigateUri="https://buells-united.com" RequestNavigate="OnNavigate"
+                               Foreground="{DynamicResource Accent}" TextDecorations="None">
+                        <TextBlock Text="{Binding Website}" />
+                    </Hyperlink>
+                </TextBlock>
+            </Grid>
+
+            <!-- Copyright / license -->
+            <TextBlock Text="{Binding Copyright}" Margin="0,10,0,0"
+                       Foreground="{DynamicResource TextSecondary}" FontSize="11" />
+        </StackPanel>
+    </Border>
+</Window>
