@@ -348,6 +348,12 @@ public partial class App : Application
             return;
         }
 
+        // The about dialog stays hidden on managed hosts; only unmanaged installs open it.
+        if (RuntimeEnvironment.IsManagedHost())
+        {
+            return;
+        }
+
         // As with the settings: reveal a hidden window first, pause auto-hide.
         _window.Show();
         (_window as MainWindow)?.SetAutoHideSuspended(true);
