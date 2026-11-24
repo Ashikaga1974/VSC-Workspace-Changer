@@ -22,6 +22,7 @@ namespace VSCodeWorkspaceSwitcher.App;
 /// <param name="Rescan">Reads the workspaces again (after a folder change).</param>
 /// <param name="ApplyScanSettings">Applies the scan depth and reads again.</param>
 /// <param name="ApplyRefreshInterval">Applies the refresh interval to the timer.</param>
+/// <param name="ApplyScanInterval">Applies the directory-scan interval to the timer.</param>
 /// <param name="ApplyLayout">Applies the window height and the lists' max entry counts to the window.</param>
 /// <param name="ResetAll">Resets all settings to default after confirmation.</param>
 public sealed record SettingsActions(
@@ -38,5 +39,6 @@ public sealed record SettingsActions(
     Action Rescan,
     Action ApplyScanSettings,
     Action ApplyRefreshInterval,
+    Action ApplyScanInterval,
     Action ApplyLayout,
     Action ResetAll);

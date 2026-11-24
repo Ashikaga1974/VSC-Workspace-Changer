@@ -64,6 +64,9 @@ public sealed class AppSettings
     /// <summary>Interval (seconds) at which the running/active workspace is re-checked.</summary>
     public int RefreshIntervalSeconds { get; set; } = 3;
 
+    /// <summary>Interval (seconds) at which the directory is rescanned for new/removed workspaces.</summary>
+    public int DirectoryScanIntervalSeconds { get; set; } = 20;
+
     /// <summary>
     /// Per-workspace user customizations (custom name, sort order, hidden). The key is the lower-cased file
     /// path of the .code-workspace so the mapping stays stable.
@@ -171,6 +174,7 @@ public sealed class AppSettings
         NormalizeRoots();
         ScanDepth = defaults.ScanDepth;
         RefreshIntervalSeconds = defaults.RefreshIntervalSeconds;
+        DirectoryScanIntervalSeconds = defaults.DirectoryScanIntervalSeconds;
         WorkspaceOverrides = defaults.WorkspaceOverrides;
         Groups = defaults.Groups;
         Topmost = defaults.Topmost;

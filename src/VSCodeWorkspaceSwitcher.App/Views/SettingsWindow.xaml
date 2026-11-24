@@ -383,6 +383,17 @@
                                     Value="{Binding RefreshIntervalSeconds}" />
                         </Grid>
 
+                        <!-- Directory scan interval (new/removed workspaces) -->
+                        <Grid Margin="0,2,0,10">
+                            <TextBlock Text="Verzeichnis-Scan" Style="{StaticResource SectionLabel}" />
+                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                <Run Text="{Binding DirectoryScanIntervalSeconds}" /><Run Text=" s" />
+                            </TextBlock>
+                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                    Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    Value="{Binding DirectoryScanIntervalSeconds}" />
+                        </Grid>
+
                         <!-- Toggles -->
                         <CheckBox Content="Mit Windows starten" IsChecked="{Binding Autostart}"
                                   Margin="0,2,0,0" />

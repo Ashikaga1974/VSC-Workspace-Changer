@@ -243,6 +243,23 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    private int _directoryScanIntervalSeconds;
+
+    /// <summary>Interval (seconds) at which the directory is rescanned for new/removed workspaces.</summary>
+    public int DirectoryScanIntervalSeconds
+    {
+        get => _directoryScanIntervalSeconds;
+        set
+        {
+            if (SetProperty(ref _directoryScanIntervalSeconds, value) && !_loading)
+            {
+                _settings.DirectoryScanIntervalSeconds = value;
+                _settingsStore.Save(_settings);
+                _actions.ApplyScanInterval();
+            }
+        }
+    }
+
     private bool _revealOnCtrlClick;
 
     /// <summary>Whether a system-wide modifier+click reveals the hidden widget at the mouse position.</summary>
@@ -474,6 +491,7 @@ public sealed class SettingsViewModel : ObservableObject
         MaxOtherWindowEntries = _settings.MaxOtherWindowEntries;
         ScanDepth = _settings.ScanDepth;
         RefreshIntervalSeconds = _settings.RefreshIntervalSeconds;
+        DirectoryScanIntervalSeconds = _settings.DirectoryScanIntervalSeconds;
         Opacity = _settings.Opacity;
         TokenMonitorStackingEnabled = _settings.TokenMonitorStackingEnabled;
         TokenMonitorProcessName = _settings.TokenMonitorProcessName;

@@ -322,6 +322,7 @@ public partial class App : Application
             Rescan: () => _viewModel.RescanWorkspaces(),
             ApplyScanSettings: () => _viewModel.ApplyScanSettings(),
             ApplyRefreshInterval: () => _viewModel.ApplyRefreshInterval(),
+            ApplyScanInterval: () => _viewModel.ApplyScanInterval(),
             ApplyLayout: () => (_window as ISwitcherWindow)?.ApplyLayout(),
             ResetAll: ResetSettings);
 

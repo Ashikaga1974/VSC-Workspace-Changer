@@ -37,6 +37,10 @@ public sealed class MainViewModel : ObservableObject
     // Git status is expensive (one process call per repo) -> poll less often than the running state.
     private readonly DispatcherTimer _gitTimer = new() { Interval = TimeSpan.FromSeconds(15) };
 
+    // Rescans the directory for added/removed workspaces. Separate (and slower) than the running-state poll,
+    // because a full directory scan plus list rebuild is far more expensive.
+    private readonly DispatcherTimer _scanTimer = new();
+
     // All found workspaces (including hidden ones); Workspaces (below) is the filtered view.
     private readonly List<WorkspaceItemViewModel> _allWorkspaces = [];
 
@@ -93,8 +97,10 @@ public sealed class MainViewModel : ObservableObject
         {
             Interval = TimeSpan.FromSeconds(Math.Clamp(settings.RefreshIntervalSeconds, 1, 60)),
         };
+        _scanTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(settings.DirectoryScanIntervalSeconds, 5, 3600));
         _timer.Tick += (_, _) => UpdateRunningState();
         _gitTimer.Tick += (_, _) => _ = RefreshGitStatusAsync();
+        _scanTimer.Tick += (_, _) => RescanIfChanged();
 
         // Keep the delegate as a field so the GC does not collect it while the hook is active.
         _foregroundProc = OnForegroundChanged;
@@ -210,6 +216,7 @@ public sealed class MainViewModel : ObservableObject
         RescanWorkspaces();
         _timer.Start();
         _gitTimer.Start();
+        _scanTimer.Start();
 
         // OUTOFCONTEXT delivers the callback on this (UI) thread -> no dispatcher marshalling needed.
         _foregroundHook = SetWinEventHook(
@@ -222,6 +229,7 @@ public sealed class MainViewModel : ObservableObject
     {
         _timer.Stop();
         _gitTimer.Stop();
+        _scanTimer.Stop();
 
         if (_foregroundHook != IntPtr.Zero)
         {
@@ -237,10 +245,27 @@ public sealed class MainViewModel : ObservableObject
     /// Searches the configured root directory, applies the stored customizations and rebuilds the list.
     /// Afterwards the running state is updated immediately.
     /// </summary>
-    public void RescanWorkspaces()
+    public void RescanWorkspaces() => RebuildFrom(_scanner.Scan(_settings.RepositoryRoots));
+
+    /// <summary>
+    /// Periodic scan: reads the directory again but only rebuilds the list when the set of workspaces actually
+    /// changed (one was added or removed). Avoids the rebuild – and the selection/scroll reset plus git refresh
+    /// it entails – on every tick when nothing changed.
+    /// </summary>
+    private void RescanIfChanged()
     {
         IReadOnlyList<WorkspaceInfo> found = _scanner.Scan(_settings.RepositoryRoots);
+        if (WorkspaceSetComparer.HasChanged(
+                _allWorkspaces.Select(w => w.FilePath),
+                found.Select(f => f.FilePath)))
+        {
+            RebuildFrom(found);
+        }
+    }
 
+    /// <summary>Rebuilds the full workspace list from a scan result and refreshes running and git state.</summary>
+    private void RebuildFrom(IReadOnlyList<WorkspaceInfo> found)
+    {
         SyncGroups();
 
         _allWorkspaces.Clear();
@@ -332,6 +357,12 @@ public sealed class MainViewModel : ObservableObject
     public void ApplyRefreshInterval()
     {
         _timer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.RefreshIntervalSeconds, 1, 60));
+    }
+
+    /// <summary>Applies a changed directory-scan interval immediately to the running timer.</summary>
+    public void ApplyScanInterval()
+    {
+        _scanTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.DirectoryScanIntervalSeconds, 5, 3600));
     }
 
     /// <summary>Opens the workspace in inline rename mode (called from the context menu).</summary>
