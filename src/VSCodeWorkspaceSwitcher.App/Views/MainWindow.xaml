@@ -594,7 +594,18 @@
                                     </ContextMenu>
                                 </Border.ContextMenu>
 
-                                <Grid MinHeight="34">
+                                <Grid>
+                                    <!-- Compact mode: lower min height; the git line below is hidden via its own style -->
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="MinHeight" Value="34" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                    <Setter Property="MinHeight" Value="24" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="6" />
@@ -626,9 +637,22 @@
                                                            TextTrimming="CharacterEllipsis" FontWeight="Bold"
                                                            Foreground="{DynamicResource TextPrimary}" FontSize="12" />
                                             </StackPanel>
-                                            <!-- Git branch with dirty marker, only when in a git repo -->
-                                            <StackPanel Orientation="Horizontal" Margin="0,1,0,0"
-                                                        Visibility="{Binding HasGit, Converter={StaticResource BoolToVis}}">
+                                            <!-- Git branch with dirty marker: only in a git repo and not in compact mode -->
+                                            <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding HasGit}" Value="True" />
+                                                                    <Condition Binding="{Binding DataContext.CompactMode, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="False" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
                                                 <TextBlock Text="&#x2387;" FontSize="10" Margin="0,0,3,0"
                                                            VerticalAlignment="Center"
                                                            Foreground="{DynamicResource TextSecondary}" />

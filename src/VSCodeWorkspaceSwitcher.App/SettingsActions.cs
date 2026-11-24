@@ -18,6 +18,7 @@ namespace VSCodeWorkspaceSwitcher.App;
 /// <param name="SetTaskbarMode">Switches between vertical and elongated display mode (swaps the window).</param>
 /// <param name="SetRevealOnCtrlClick">Sets reveal by modifier+click (installs/removes the mouse hook).</param>
 /// <param name="SetRevealGesture">Stores the keyboard/mouse combination for revealing.</param>
+/// <param name="SetCompactMode">Applies the compact tile layout to the running window.</param>
 /// <param name="ApplyOpacity">Applies the opacity to the running window.</param>
 /// <param name="Rescan">Reads the workspaces again (after a folder change).</param>
 /// <param name="ApplyScanSettings">Applies the scan depth and reads again.</param>
@@ -35,6 +36,7 @@ public sealed record SettingsActions(
     Action<bool> SetTaskbarMode,
     Action<bool> SetRevealOnCtrlClick,
     Action<RevealModifierKeys, RevealMouseButton> SetRevealGesture,
+    Action<bool> SetCompactMode,
     Action<double> ApplyOpacity,
     Action Rescan,
     Action ApplyScanSettings,

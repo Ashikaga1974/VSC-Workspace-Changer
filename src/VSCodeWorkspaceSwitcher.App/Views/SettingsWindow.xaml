@@ -416,6 +416,11 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
 
+                        <!-- Compact tiles: reduced height, no git line -->
+                        <CheckBox Content="Kompakte Kacheln (einzeilig)" IsChecked="{Binding CompactMode}"
+                                  Margin="0,0,0,12"
+                                  ToolTip="Reduziert die Kachelhöhe und blendet die Git-Zeile aus." />
+
                         <!-- Opacity -->
                         <Grid Margin="0,2,0,10">
                             <TextBlock Text="Deckkraft" Style="{StaticResource SectionLabel}" />

@@ -323,6 +323,21 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>Cancels the capture without changing the existing combination (e.g. on Esc).</summary>
     public void CancelCaptureGesture() => IsCapturingGesture = false;
 
+    private bool _compactMode;
+
+    /// <summary>Whether workspace tiles use the reduced-height compact layout.</summary>
+    public bool CompactMode
+    {
+        get => _compactMode;
+        set
+        {
+            if (SetProperty(ref _compactMode, value) && !_loading)
+            {
+                _actions.SetCompactMode(value);
+            }
+        }
+    }
+
     private double _windowHeight;
 
     /// <summary>Fixed total height of the window (pixels).</summary>
@@ -492,6 +507,7 @@ public sealed class SettingsViewModel : ObservableObject
         ScanDepth = _settings.ScanDepth;
         RefreshIntervalSeconds = _settings.RefreshIntervalSeconds;
         DirectoryScanIntervalSeconds = _settings.DirectoryScanIntervalSeconds;
+        CompactMode = _settings.CompactMode;
         Opacity = _settings.Opacity;
         TokenMonitorStackingEnabled = _settings.TokenMonitorStackingEnabled;
         TokenMonitorProcessName = _settings.TokenMonitorProcessName;

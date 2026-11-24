@@ -282,6 +282,19 @@ public partial class App : Application
         _settingsStore.Save(_settings);
     }
 
+    /// <summary>Stores the compact-layout flag, saves it and re-renders the running tile list.</summary>
+    private void SetCompactMode(bool enabled)
+    {
+        if (_settings is null || _settingsStore is null || _viewModel is null)
+        {
+            return;
+        }
+
+        _settings.CompactMode = enabled;
+        _settingsStore.Save(_settings);
+        _viewModel.ApplyCompactMode();
+    }
+
     /// <summary>
     /// Opens the settings dialog next to the main window. If it is already open, it is only brought to the
     /// foreground (no second instance).
@@ -316,6 +329,7 @@ public partial class App : Application
             SetTaskbarMode: SetTaskbarMode,
             SetRevealOnCtrlClick: SetRevealOnCtrlClick,
             SetRevealGesture: SetRevealGesture,
+            SetCompactMode: SetCompactMode,
             ApplyOpacity: ApplyOpacity,
             // Folder added/removed -> reload the workspaces. The list height stays deliberately constant
             // (frozen), the list scrolls when there are more entries.

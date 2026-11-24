@@ -365,6 +365,12 @@ public sealed class MainViewModel : ObservableObject
         _scanTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.DirectoryScanIntervalSeconds, 5, 3600));
     }
 
+    /// <summary>Whether tiles render in the reduced-height compact layout (bound by the tile template).</summary>
+    public bool CompactMode => _settings.CompactMode;
+
+    /// <summary>Notifies the view that the compact-mode setting changed so the tiles re-render.</summary>
+    public void ApplyCompactMode() => OnPropertyChanged(nameof(CompactMode));
+
     /// <summary>Opens the workspace in inline rename mode (called from the context menu).</summary>
     public void BeginRename(WorkspaceItemViewModel item) => item.BeginRename();
 
