@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "culture": "de",
+    "name": "Deutsch",
+    "author": "VSCodeWorkspaceSwitcher",
+    "appVersion": "0.0.10"
+  },
+  "strings": {
+    "App.Title": "VSCode Workspaces",
+    "Tray.Show": "Anzeigen",
+    "Tray.Refresh": "Aktualisieren",
+    "Tray.Settings": "Einstellungen…",
+    "Tray.Exit": "Beenden",
+    "Tray.WorkspacesSubmenu": "Workspaces",
+    "Tray.Running.Zero": "VSCode Workspaces – kein Workspace offen",
+    "Tray.Running.One": "VSCode Workspaces – 1 Workspace offen",
+    "Tray.Running.Many": "VSCode Workspaces – {0} Workspaces offen",
+    "Settings.Title": "Einstellungen",
+    "Dialog.Reset.Message": "Alle Einstellungen und die Fensterposition auf Standard zurücksetzen?",
+    "Dialog.Autostart.Failed": "Autostart konnte nicht geändert werden: {0}"
+  }
+}

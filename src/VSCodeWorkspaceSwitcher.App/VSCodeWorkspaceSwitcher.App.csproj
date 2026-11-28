@@ -4,6 +4,11 @@
     <ProjectReference Include="..\VSCodeWorkspaceSwitcher.Core\VSCodeWorkspaceSwitcher.Core.csproj" />
   </ItemGroup>
 
+  <!-- Mitgelieferte Sprachkataloge als eingebettete Ressourcen (garantierte Fallback-Basis). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\Lang\*.json" />
+  </ItemGroup>
+
   <!-- WinForms/System.Drawing nur lokal in TrayIcon.cs nutzen; globale Usings würden mit WPF
        (System.Windows.Media.Color/Brush, System.Windows.Application) kollidieren. -->
   <ItemGroup>

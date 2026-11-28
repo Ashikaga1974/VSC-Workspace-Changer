@@ -12,6 +12,12 @@ public sealed class AppSettings
     public ThemePreference Theme { get; set; } = ThemePreference.System;
 
     /// <summary>
+    /// BCP-47 culture code of the UI language, e.g. "de", "en", "fr". Empty means: follow the OS UI culture and
+    /// fall back to English. Stored as plain text so user-supplied languages work without an enum.
+    /// </summary>
+    public string Language { get; set; } = string.Empty;
+
+    /// <summary>
     /// Default root directory for a fresh installation (without stored settings).
     /// </summary>
     public const string DefaultRepositoryRoot = @"D:\Repos";
@@ -185,6 +191,7 @@ public sealed class AppSettings
     {
         var defaults = new AppSettings();
         Theme = defaults.Theme;
+        Language = defaults.Language;
         RepositoryRoots = [];
         RepositoryRoot = null;
         NormalizeRoots();

@@ -16,4 +16,10 @@ public static class AppPaths
             return Path.Combine(localAppData, "VSCodeWorkspaceSwitcher");
         }
     }
+
+    /// <summary>
+    /// Folder for user-supplied language catalogs (*.json). Users drop or edit translation files here; the app
+    /// scans it at startup and on reload. Lives next to settings.json under the app data directory.
+    /// </summary>
+    public static string LanguageDir => Path.Combine(AppDataDir, "lang");
 }

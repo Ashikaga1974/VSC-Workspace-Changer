@@ -47,6 +47,9 @@ public partial class App : Application
             _settings.AutoHide = false;
         }
 
+        // Load the UI language before windows are created so {loc:T} bindings resolve immediately.
+        Localization.LocalizationManager.Instance.Initialize(_settings.Language);
+
         // Load the color scheme before windows are created (DynamicResource bindings).
         ThemeManager.Initialize(_settings.Theme);
 
