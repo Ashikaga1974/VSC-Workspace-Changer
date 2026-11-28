@@ -20,6 +20,58 @@ with a click.
 - Optional **stacking** on top of the "Token Monitor for CC in Win" widget
 - **Tray icon** for control
 
+## Screenshots
+
+### Main window
+
+<img src="docs/Main.PNG" alt="Main window" width="260">
+
+The vertical widget: a title bar with the version and the pin / open-empty-window
+/ settings / close icons, a search box, and the workspace list. Each tile shows
+the workspace name, its Git branch with a status dot (yellow = uncommitted
+changes), and a green dot marking the workspace currently open in VS Code.
+Workspaces sit under collapsible group headers that carry a count; the footer
+shows the workspace / open counts plus the "show hidden" (eye) and refresh
+buttons.
+
+### Groups and other VS Code windows
+
+<img src="docs/Groups.PNG" alt="Groups and other windows" width="260">
+
+Workspaces sorted into a custom group (here `c#`). At the bottom, the
+"*N* more VSCode windows open" section is expanded and lists other running VS
+Code windows (e.g. an empty window), so you can switch to those too.
+
+### Context menu
+
+<img src="docs/Context.PNG" alt="Workspace context menu" width="260">
+
+Right-click a tile to open, pin, assign it to a group, rename it or restore the
+original name, change or reset the tile color, or hide it.
+
+### Settings — General
+
+<img src="docs/Settings.PNG" alt="Settings, General tab" width="480">
+
+The language picker (with a live "% translated" hint), the root folders scanned
+for `.code-workspace` files, the scan depth, the two refresh intervals, and
+autostart. Every setting carries a one-line description beneath its control.
+
+### Settings — Appearance (dark theme)
+
+<img src="docs/Dark_Theme.PNG" alt="Settings, Appearance tab in dark theme" width="480">
+
+Dark theme active: theme selector, compact single-line tiles, window opacity and
+height, and how many other VS Code windows to list before the view scrolls.
+
+### Auto-hide at the screen edge
+
+<img src="docs/Edge.PNG" alt="Widget hidden at the screen edge" width="260">
+
+With auto-hide enabled the widget tucks to the screen edge as a thin strip and
+slides back in when the mouse touches the edge — or via the configured mouse
+gesture (modifier + mouse button).
+
 ## Languages
 
 The app ships with English and German and can be switched at runtime under
