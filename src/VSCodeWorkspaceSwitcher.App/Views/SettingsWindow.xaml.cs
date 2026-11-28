@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.ViewModels;
 
 namespace VSCodeWorkspaceSwitcher.App;
@@ -235,4 +236,29 @@ public partial class SettingsWindow : Window
 
     // All settings are already saved on every change; the button therefore only closes.
     private void OnSaveAndClose(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Opens the user language folder in the file explorer.</summary>
+    private void OnOpenLanguageFolder(object sender, RoutedEventArgs e) =>
+        LocalizationManager.Instance.OpenUserLanguageFolder();
+
+    /// <summary>
+    /// Asks for a culture code, writes a template file for it (English values as context), refreshes the
+    /// picker and opens the folder so the user can edit the new file.
+    /// </summary>
+    private void OnCreateLanguageTemplate(object sender, RoutedEventArgs e)
+    {
+        string? culture = GroupNameDialog.Ask(this, Loc.T("Dialog.Language.TemplatePrompt"));
+        if (string.IsNullOrWhiteSpace(culture))
+        {
+            return;
+        }
+
+        LocalizationManager.Instance.CreateTemplate(culture.Trim());
+        (DataContext as SettingsViewModel)?.ReloadLanguages();
+        LocalizationManager.Instance.OpenUserLanguageFolder();
+    }
+
+    /// <summary>Re-reads the external language folder (after the user edited or added a file).</summary>
+    private void OnReloadLanguages(object sender, RoutedEventArgs e) =>
+        (DataContext as SettingsViewModel)?.ReloadLanguages();
 }

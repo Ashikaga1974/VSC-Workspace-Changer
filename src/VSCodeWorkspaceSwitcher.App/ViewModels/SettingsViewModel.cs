@@ -6,6 +6,7 @@ using VSCodeWorkspaceSwitcher.App.Configuration;
 using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.Mvvm;
 using VSCodeWorkspaceSwitcher.App.Theming;
+using VSCodeWorkspaceSwitcher.Core.Localization;
 
 namespace VSCodeWorkspaceSwitcher.App.ViewModels;
 
@@ -98,6 +99,39 @@ public sealed class SettingsViewModel : ObservableObject
                 _actions.SetTheme(value);
             }
         }
+    }
+
+    /// <summary>The available UI languages (built-in and user-supplied) for the picker.</summary>
+    public ObservableCollection<LanguageInfo> LanguageOptions { get; } = [];
+
+    private string _selectedLanguage = string.Empty;
+
+    /// <summary>
+    /// Chosen UI language (BCP-47 culture code). Switching applies immediately via the
+    /// <see cref="LocalizationManager"/> and persists the choice.
+    /// </summary>
+    public string SelectedLanguage
+    {
+        get => _selectedLanguage;
+        set
+        {
+            if (SetProperty(ref _selectedLanguage, value) && !_loading)
+            {
+                LocalizationManager.Instance.SetCulture(value);
+                _settings.Language = value;
+                _settingsStore.Save(_settings);
+                UpdateLanguageCompleteness();
+            }
+        }
+    }
+
+    private string _languageCompleteness = string.Empty;
+
+    /// <summary>Human-readable completeness of the selected language (e.g. „87% translated").</summary>
+    public string LanguageCompleteness
+    {
+        get => _languageCompleteness;
+        private set => SetProperty(ref _languageCompleteness, value);
     }
 
     private bool _autostart;
@@ -585,7 +619,43 @@ public sealed class SettingsViewModel : ObservableObject
             RepositoryRoots.Add(new RootFolderViewModel(root, RemoveRoot));
         }
 
+        LoadLanguages();
+
         _loading = false;
+    }
+
+    /// <summary>
+    /// Fills the language picker from the <see cref="LocalizationManager"/> and selects the active language.
+    /// The selection is set via the base setter (not the property) so no apply callback runs during loading.
+    /// </summary>
+    private void LoadLanguages()
+    {
+        LanguageOptions.Clear();
+        foreach (LanguageInfo language in LocalizationManager.Instance.Languages)
+        {
+            LanguageOptions.Add(language);
+        }
+
+        SetProperty(ref _selectedLanguage, LocalizationManager.Instance.ActiveCulture, nameof(SelectedLanguage));
+        UpdateLanguageCompleteness();
+    }
+
+    /// <summary>Re-reads the external language folder and refreshes the picker (keeps the active language).</summary>
+    public void ReloadLanguages()
+    {
+        LocalizationManager.Instance.Reload();
+        LoadLanguages();
+    }
+
+    /// <summary>Updates the completeness label for the currently active language.</summary>
+    private void UpdateLanguageCompleteness()
+    {
+        LanguageInfo? info = LocalizationManager.Instance.Languages
+            .FirstOrDefault(l => l.Culture == LocalizationManager.Instance.ActiveCulture);
+
+        LanguageCompleteness = info is null
+            ? string.Empty
+            : Loc.T("Settings.Language.Completeness", (int)Math.Round(info.Completeness * 100));
     }
 
     /// <summary>

@@ -105,6 +105,17 @@ public sealed class MainViewModel : ObservableObject
 
         // Keep the delegate as a field so the GC does not collect it while the hook is active.
         _foregroundProc = OnForegroundChanged;
+
+        // Re-render the computed texts (status line, "ungrouped" heading) when the UI language changes at
+        // runtime – the {loc:T} bindings update on their own, these calculated strings do not.
+        LocalizationManager.Instance.CultureChanged += OnCultureChanged;
+    }
+
+    /// <summary>Refreshes language-dependent computed texts after a runtime language switch.</summary>
+    private void OnCultureChanged(object? sender, EventArgs e)
+    {
+        _ungrouped.DisplayName = Loc.T("Group.Ungrouped");
+        UpdateRunningState();
     }
 
     /// <summary>Display version of the application (from the assembly, format „v1.0.0") for the header.</summary>

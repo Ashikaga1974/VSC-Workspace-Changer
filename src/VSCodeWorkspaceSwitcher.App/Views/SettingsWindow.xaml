@@ -333,6 +333,34 @@
                 <TabItem Header="{loc:T Settings.Tab.General}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
+                        <!-- UI language: built-in plus user-supplied catalogs; switches live. -->
+                        <TextBlock Text="{loc:T Settings.Language}" Style="{StaticResource SectionLabel}" />
+                        <ComboBox ItemsSource="{Binding LanguageOptions}"
+                                  SelectedValuePath="Culture" SelectedValue="{Binding SelectedLanguage}"
+                                  FontSize="12" Margin="0,0,0,4">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="{Binding LanguageCompleteness}" FontSize="10" Margin="0,0,0,6"
+                                   Foreground="{DynamicResource TextSecondary}" />
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="{loc:T Settings.Language.OpenFolder}" Click="OnOpenLanguageFolder"
+                                    Padding="8,4" Margin="0,0,6,6" Cursor="Hand" FontSize="12"
+                                    Background="{DynamicResource ControlBackground}"
+                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                            <Button Content="{loc:T Settings.Language.NewFromTemplate}" Click="OnCreateLanguageTemplate"
+                                    Padding="8,4" Margin="0,0,6,6" Cursor="Hand" FontSize="12"
+                                    Background="{DynamicResource ControlBackground}"
+                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                            <Button Content="{loc:T Settings.Language.Reload}" Click="OnReloadLanguages"
+                                    Padding="8,4" Margin="0,0,0,6" Cursor="Hand" FontSize="12"
+                                    Background="{DynamicResource ControlBackground}"
+                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                        </WrapPanel>
+
                         <!-- Workspace folders (multiple roots) -->
                         <TextBlock Text="{loc:T Settings.WorkspaceFolders}" Style="{StaticResource SectionLabel}" />
                         <ItemsControl ItemsSource="{Binding RepositoryRoots}" Margin="0,0,0,4">
