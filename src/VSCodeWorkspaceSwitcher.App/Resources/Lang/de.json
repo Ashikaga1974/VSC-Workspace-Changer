@@ -40,6 +40,11 @@
     "Status.OtherWindows.Many": "{0} weitere VSCode-Fenster offen",
     "Status.OpenFailed": "Öffnen fehlgeschlagen: {0}",
 
+    "Launch.Error.EmptyPath": "der Workspace-Pfad ist leer",
+    "Launch.Error.InvalidCharacters": "der Workspace-Pfad enthält unzulässige Zeichen",
+    "Launch.Error.FileNotFound": "die Workspace-Datei wurde nicht gefunden",
+    "Launch.Error.Unknown": "unbekannter Fehler",
+
     "Group.Rename": "Gruppe umbenennen…",
     "Group.Dissolve": "Gruppe auflösen",
     "Group.Ungrouped": "Ohne Gruppe",

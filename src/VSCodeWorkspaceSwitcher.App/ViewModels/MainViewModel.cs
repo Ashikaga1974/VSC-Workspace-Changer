@@ -722,11 +722,24 @@ public sealed class MainViewModel : ObservableObject
         {
             _launcher.OpenWorkspace(item.FilePath);
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException or System.IO.IOException)
+        catch (WorkspaceLaunchException ex)
+        {
+            StatusText = Loc.T("Status.OpenFailed", DescribeLaunchError(ex.Error));
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.IOException)
         {
             StatusText = Loc.T("Status.OpenFailed", ex.Message);
         }
     }
+
+    /// <summary>Maps a language-neutral launch error code from Core to a localized, user-facing reason.</summary>
+    private static string DescribeLaunchError(WorkspaceLaunchError error) => error switch
+    {
+        WorkspaceLaunchError.EmptyPath => Loc.T("Launch.Error.EmptyPath"),
+        WorkspaceLaunchError.InvalidCharacters => Loc.T("Launch.Error.InvalidCharacters"),
+        WorkspaceLaunchError.FileNotFound => Loc.T("Launch.Error.FileNotFound"),
+        _ => Loc.T("Launch.Error.Unknown"),
+    };
 
     /// <summary>Opens a new, empty VSCode window (without a workspace).</summary>
     private void OpenEmptyWindow()

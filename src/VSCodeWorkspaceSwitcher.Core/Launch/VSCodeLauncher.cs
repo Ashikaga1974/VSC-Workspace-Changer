@@ -18,7 +18,7 @@ public sealed class VSCodeLauncher
     {
         if (string.IsNullOrWhiteSpace(workspaceFilePath))
         {
-            throw new ArgumentException("Workspace-Pfad ist leer.", nameof(workspaceFilePath));
+            throw new WorkspaceLaunchException(WorkspaceLaunchError.EmptyPath);
         }
 
         // Defense-in-depth before the file-system access: a double quote would break the argument quoting of
@@ -26,12 +26,12 @@ public sealed class VSCodeLauncher
         // paths never contain such characters – such a path would be tampered with.
         if (workspaceFilePath.Any(c => c == '"' || char.IsControl(c)))
         {
-            throw new ArgumentException("Workspace-Pfad enthält unzulässige Zeichen.", nameof(workspaceFilePath));
+            throw new WorkspaceLaunchException(WorkspaceLaunchError.InvalidCharacters, workspaceFilePath);
         }
 
         if (!File.Exists(workspaceFilePath))
         {
-            throw new FileNotFoundException("Workspace-Datei nicht gefunden.", workspaceFilePath);
+            throw new WorkspaceLaunchException(WorkspaceLaunchError.FileNotFound, workspaceFilePath);
         }
 
         // 1) Specific code.cmd next to a running or installed VSCode instance.

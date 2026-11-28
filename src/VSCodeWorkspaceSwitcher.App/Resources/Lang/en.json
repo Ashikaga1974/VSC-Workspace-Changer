@@ -40,6 +40,11 @@
     "Status.OtherWindows.Many": "{0} more VSCode windows open",
     "Status.OpenFailed": "Open failed: {0}",
 
+    "Launch.Error.EmptyPath": "the workspace path is empty",
+    "Launch.Error.InvalidCharacters": "the workspace path contains invalid characters",
+    "Launch.Error.FileNotFound": "the workspace file was not found",
+    "Launch.Error.Unknown": "unknown error",
+
     "Group.Rename": "Rename group…",
     "Group.Dissolve": "Dissolve group",
     "Group.Ungrouped": "Ungrouped",
