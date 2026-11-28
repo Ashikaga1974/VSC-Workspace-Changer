@@ -4,8 +4,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:conv="clr-namespace:VSCodeWorkspaceSwitcher.App.Converters"
+        xmlns:loc="clr-namespace:VSCodeWorkspaceSwitcher.App.Localization"
         mc:Ignorable="d"
-        Title="Einstellungen"
+        Title="{loc:T Settings.Title}"
         Width="340" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize"
         AllowsTransparency="True" Background="Transparent"
@@ -318,7 +319,7 @@
 
             <!-- Header -->
             <Grid Margin="0,0,0,12">
-                <TextBlock Text="Einstellungen" FontSize="13" FontWeight="SemiBold"
+                <TextBlock Text="{loc:T Settings.Title}" FontSize="13" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
                 <Button Content="&#x2715;" HorizontalAlignment="Right" Click="OnClose"
                         Width="18" Height="18" Padding="0" Cursor="Hand"
@@ -329,11 +330,11 @@
             <TabControl Style="{StaticResource SettingsTabs}">
 
                 <!-- ============================ General ============================ -->
-                <TabItem Header="Allgemein" Style="{StaticResource SettingsTab}">
+                <TabItem Header="{loc:T Settings.Tab.General}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
                         <!-- Workspace folders (multiple roots) -->
-                        <TextBlock Text="Workspace-Ordner" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{loc:T Settings.WorkspaceFolders}" Style="{StaticResource SectionLabel}" />
                         <ItemsControl ItemsSource="{Binding RepositoryRoots}" Margin="0,0,0,4">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -345,26 +346,26 @@
                                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource TextPrimary}" ToolTip="{Binding Path}" />
-                                            <TextBlock Text="Ordner existiert nicht" FontSize="10" Foreground="#E06C6C"
+                                            <TextBlock Text="{loc:T Settings.FolderMissing}" FontSize="10" Foreground="#E06C6C"
                                                        Visibility="{Binding Exists, Converter={StaticResource InvBoolToVis}}" />
                                         </StackPanel>
                                         <Button Grid.Column="1" Content="&#x2715;" Command="{Binding RemoveCommand}"
                                                 Width="22" Height="22" Padding="0" Margin="6,0,0,0" Cursor="Hand" FontSize="11"
                                                 Background="{DynamicResource ControlBackground}"
                                                 Foreground="{DynamicResource TextPrimary}" BorderThickness="0"
-                                                VerticalAlignment="Top" ToolTip="Ordner entfernen" />
+                                                VerticalAlignment="Top" ToolTip="{loc:T Settings.Tooltip.RemoveFolder}" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="Ordner hinzufügen…" Command="{Binding AddRootCommand}"
+                        <Button Content="{loc:T Settings.AddFolder}" Command="{Binding AddRootCommand}"
                                 Margin="0,0,0,12" Padding="8,4" Cursor="Hand" FontSize="12" HorizontalAlignment="Left"
                                 Background="{DynamicResource ControlBackground}"
                                 Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
 
                         <!-- Search depth -->
                         <Grid Margin="0,2,0,10">
-                            <TextBlock Text="Suchtiefe" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.ScanDepth}" Style="{StaticResource SectionLabel}" />
                             <TextBlock Text="{Binding ScanDepth}" HorizontalAlignment="Right"
                                        Foreground="{DynamicResource TextSecondary}" FontSize="12" />
                             <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
@@ -374,7 +375,7 @@
 
                         <!-- Refresh interval -->
                         <Grid Margin="0,2,0,10">
-                            <TextBlock Text="Aktualisierung" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.RefreshInterval}" Style="{StaticResource SectionLabel}" />
                             <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                 <Run Text="{Binding RefreshIntervalSeconds}" /><Run Text=" s" />
                             </TextBlock>
@@ -385,7 +386,7 @@
 
                         <!-- Directory scan interval (new/removed workspaces) -->
                         <Grid Margin="0,2,0,10">
-                            <TextBlock Text="Verzeichnis-Scan" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.DirectoryScan}" Style="{StaticResource SectionLabel}" />
                             <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                 <Run Text="{Binding DirectoryScanIntervalSeconds}" /><Run Text=" s" />
                             </TextBlock>
@@ -395,17 +396,17 @@
                         </Grid>
 
                         <!-- Toggles -->
-                        <CheckBox Content="Mit Windows starten" IsChecked="{Binding Autostart}"
+                        <CheckBox Content="{loc:T Settings.Autostart}" IsChecked="{Binding Autostart}"
                                   Margin="0,2,0,0" />
                     </StackPanel>
                 </TabItem>
 
                 <!-- ============================ Appearance ============================ -->
-                <TabItem Header="Darstellung" Style="{StaticResource SettingsTab}">
+                <TabItem Header="{loc:T Settings.Tab.Appearance}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
                         <!-- Theme -->
-                        <TextBlock Text="Design" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{loc:T Settings.Theme}" Style="{StaticResource SectionLabel}" />
                         <ComboBox ItemsSource="{Binding ThemeOptions}"
                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedTheme}"
                                   FontSize="12" Margin="0,0,0,12">
@@ -417,13 +418,13 @@
                         </ComboBox>
 
                         <!-- Compact tiles: reduced height, no git line -->
-                        <CheckBox Content="Kompakte Kacheln (einzeilig)" IsChecked="{Binding CompactMode}"
+                        <CheckBox Content="{loc:T Settings.CompactTiles}" IsChecked="{Binding CompactMode}"
                                   Margin="0,0,0,12"
-                                  ToolTip="Reduziert die Kachelhöhe und blendet die Git-Zeile aus." />
+                                  ToolTip="{loc:T Settings.Tooltip.CompactTiles}" />
 
                         <!-- Opacity -->
                         <Grid Margin="0,2,0,10">
-                            <TextBlock Text="Deckkraft" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.Opacity}" Style="{StaticResource SectionLabel}" />
                             <TextBlock Text="{Binding Opacity, StringFormat={}{0:P0}}" HorizontalAlignment="Right"
                                        Foreground="{DynamicResource TextSecondary}" FontSize="12" />
                             <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
@@ -433,7 +434,7 @@
 
                         <!-- Window height -->
                         <Grid Margin="0,2,0,10">
-                            <TextBlock Text="Fensterhöhe" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.WindowHeight}" Style="{StaticResource SectionLabel}" />
                             <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                 <Run Text="{Binding WindowHeight}" /><Run Text=" px" />
                             </TextBlock>
@@ -444,7 +445,7 @@
 
                         <!-- Max entries for other windows -->
                         <Grid Margin="0,2,0,2">
-                            <TextBlock Text="Max. Einträge sonstige Fenster (Scrollbalken)" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.MaxOtherEntries}" Style="{StaticResource SectionLabel}" />
                             <TextBlock Text="{Binding MaxOtherWindowEntries}" HorizontalAlignment="Right"
                                        Foreground="{DynamicResource TextSecondary}" FontSize="12" />
                             <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
@@ -456,10 +457,10 @@
                              automatically to the monitor width (minus side gap / token monitor). -->
                         <StackPanel Visibility="{Binding TaskbarMode, Converter={StaticResource BoolToVis}}">
                             <Border Height="1" Margin="0,6,0,10" Background="{DynamicResource CardBorder}" />
-                            <TextBlock Text="Längliche Leiste" Style="{StaticResource SectionLabel}" />
+                            <TextBlock Text="{loc:T Settings.ElongatedBar}" Style="{StaticResource SectionLabel}" />
 
                             <Grid Margin="0,2,0,10">
-                                <TextBlock Text="Abstand unten" Style="{StaticResource SectionLabel}" />
+                                <TextBlock Text="{loc:T Settings.BottomGap}" Style="{StaticResource SectionLabel}" />
                                 <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                     <Run Text="{Binding TaskbarBottomGap}" /><Run Text=" px" />
                                 </TextBlock>
@@ -469,7 +470,7 @@
                             </Grid>
 
                             <Grid Margin="0,2,0,2">
-                                <TextBlock Text="Seitenabstand" Style="{StaticResource SectionLabel}" />
+                                <TextBlock Text="{loc:T Settings.SideGap}" Style="{StaticResource SectionLabel}" />
                                 <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                     <Run Text="{Binding TaskbarSideGap}" /><Run Text=" px" />
                                 </TextBlock>
@@ -482,18 +483,18 @@
                 </TabItem>
 
                 <!-- ============================ Behavior ============================ -->
-                <TabItem Header="Verhalten" Style="{StaticResource SettingsTab}">
+                <TabItem Header="{loc:T Settings.Tab.Behavior}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
                         <!-- Elongated bar at the bottom edge (alternative layout). The side options
                              (hide/start side/reveal) only take effect in the vertical mode. -->
-                        <CheckBox Content="Längliche Leiste am unteren Rand" IsChecked="{Binding TaskbarMode}"
-                                  ToolTip="Zeigt statt des hochkanten Widgets eine längliche Leiste rechtsbündig über der Taskleiste." />
+                        <CheckBox Content="{loc:T Settings.TaskbarMode}" IsChecked="{Binding TaskbarMode}"
+                                  ToolTip="{loc:T Settings.Tooltip.TaskbarMode}" />
 
                         <!-- Side options only useful in vertical mode -> gray out in taskbar mode. -->
                         <StackPanel IsEnabled="{Binding IsVerticalMode}">
-                        <CheckBox Content="Immer im Vordergrund" IsChecked="{Binding Topmost}" />
-                        <CheckBox Content="Am Rand ausblenden" IsChecked="{Binding AutoHide}" />
+                        <CheckBox Content="{loc:T Settings.Topmost}" IsChecked="{Binding Topmost}" />
+                        <CheckBox Content="{loc:T Settings.AutoHide}" IsChecked="{Binding AutoHide}" />
 
                         <!-- Side for hiding and start position -->
                         <Grid Margin="0,0,0,8">
@@ -501,7 +502,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="Seite (Ausblenden/Start)" VerticalAlignment="Center"
+                            <TextBlock Grid.Column="0" Text="{loc:T Settings.HideSide}" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextPrimary}" FontSize="12" />
                             <ComboBox Grid.Column="1" Width="90" ItemsSource="{Binding HideSideOptions}"
                                       SelectedValuePath="Value"
@@ -514,7 +515,7 @@
                             </ComboBox>
                         </Grid>
 
-                        <CheckBox Content="Bei Modifier+Klick einblenden (wenn ausgeblendet)"
+                        <CheckBox Content="{loc:T Settings.RevealOnClick}"
                                   IsChecked="{Binding RevealOnCtrlClick}" />
 
                         <!-- Set the reveal combination (modifier + mouse button) via capture -->
@@ -535,10 +536,10 @@
                             <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
                                        Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
                                        TextWrapping="Wrap"
-                                       Text="Modifier halten und klicken… (Esc bricht ab)"
+                                       Text="{loc:T Settings.CaptureHint.Gesture}"
                                        Visibility="{Binding IsCapturingGesture, Converter={StaticResource BoolToVis}}" />
 
-                            <Button Grid.Column="1" Content="Aufnehmen" Command="{Binding StartCaptureGestureCommand}"
+                            <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureGestureCommand}"
                                     Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
                                     Background="{DynamicResource ControlBackground}"
                                     Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
@@ -546,9 +547,9 @@
 
                         <!-- Click-through: hold a combination to let clicks pass to the window behind -->
                         <Border Height="1" Margin="0,8,0,8" Background="{DynamicResource CardBorder}" />
-                        <CheckBox Content="Durchklicken, solange Kombination gehalten wird"
+                        <CheckBox Content="{loc:T Settings.ClickThrough}"
                                   IsChecked="{Binding ClickThroughEnabled}"
-                                  ToolTip="Solange die Kombination gehalten wird, gehen Mausklicks an das Fenster dahinter." />
+                                  ToolTip="{loc:T Settings.Tooltip.ClickThrough}" />
                         <Grid Margin="0,6,0,0" IsEnabled="{Binding ClickThroughEnabled}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -562,9 +563,9 @@
                             <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
                                        Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
                                        TextWrapping="Wrap"
-                                       Text="Modifier + Taste drücken… (Esc bricht ab)"
+                                       Text="{loc:T Settings.CaptureHint.ClickThrough}"
                                        Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource BoolToVis}}" />
-                            <Button Grid.Column="1" Content="Aufnehmen" Command="{Binding StartCaptureClickThroughCommand}"
+                            <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureClickThroughCommand}"
                                     Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
                                     Background="{DynamicResource ControlBackground}"
                                     Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
@@ -573,9 +574,9 @@
                         <!-- Stacking over an external monitor widget (e.g. Token Monitor); only visible when the
                              configured process is running – otherwise the option would have no effect. -->
                         <StackPanel Visibility="{Binding IsTokenMonitorRunning, Converter={StaticResource BoolToVis}}">
-                        <CheckBox Content="Über Monitor-Widget stapeln (rechts)"
+                        <CheckBox Content="{loc:T Settings.StackOverMonitor}"
                                   IsChecked="{Binding TokenMonitorStackingEnabled}"
-                                  ToolTip="Fenster stapelt sich über ein externes Widget und übernimmt dessen Position." />
+                                  ToolTip="{loc:T Settings.Tooltip.StackOverMonitor}" />
 
                         <Grid Margin="0,0,0,2" IsEnabled="{Binding TokenMonitorStackingEnabled}">
                             <Grid.ColumnDefinitions>
@@ -587,17 +588,17 @@
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="Prozess" VerticalAlignment="Center"
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{loc:T Settings.Process}" VerticalAlignment="Center"
                                        Margin="0,0,8,4" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
                             <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4"
                                      Text="{Binding TokenMonitorProcessName, UpdateSourceTrigger=LostFocus}"
-                                     ToolTip="Prozessname ohne .exe" />
+                                     ToolTip="{loc:T Settings.Tooltip.Process}" />
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="Titel" VerticalAlignment="Center"
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{loc:T Settings.WindowTitleLabel}" VerticalAlignment="Center"
                                        Margin="0,0,8,0" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
                             <TextBox Grid.Row="1" Grid.Column="1"
                                      Text="{Binding TokenMonitorWindowTitle, UpdateSourceTrigger=LostFocus}"
-                                     ToolTip="Fenstertitel des Widgets" />
+                                     ToolTip="{loc:T Settings.Tooltip.WindowTitle}" />
                         </Grid>
                         </StackPanel>
                         </StackPanel>
@@ -614,14 +615,14 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Save and close (settings are applied immediately anyway) -->
-                <Button Grid.Column="0" Content="Speichern und schließen" Click="OnSaveAndClose"
+                <Button Grid.Column="0" Content="{loc:T Settings.SaveAndClose}" Click="OnSaveAndClose"
                         Padding="8,7" Cursor="Hand" FontSize="12" FontWeight="SemiBold"
                         HorizontalAlignment="Stretch"
                         Background="{DynamicResource ItemActive}"
                         Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
 
                 <!-- Reset -->
-                <Button Grid.Column="2" Content="Zurücksetzen" Command="{Binding ResetCommand}"
+                <Button Grid.Column="2" Content="{loc:T Settings.Reset}" Command="{Binding ResetCommand}"
                         Padding="10,7" Cursor="Hand" FontSize="12"
                         Background="{DynamicResource ItemBackground}"
                         Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />

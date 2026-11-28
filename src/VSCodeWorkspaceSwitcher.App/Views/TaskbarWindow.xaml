@@ -5,8 +5,9 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:VSCodeWorkspaceSwitcher.App"
         xmlns:conv="clr-namespace:VSCodeWorkspaceSwitcher.App.Converters"
+        xmlns:loc="clr-namespace:VSCodeWorkspaceSwitcher.App.Localization"
         mc:Ignorable="d"
-        Title="VSCode Workspaces"
+        Title="{loc:T App.Title}"
         Width="900" SizeToContent="Height"
         WindowStyle="None" ResizeMode="NoResize"
         AllowsTransparency="True" Background="Transparent"
@@ -200,7 +201,7 @@
             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                 <Button Command="{Binding OpenEmptyWindowCommand}" Cursor="Hand"
                         Background="{DynamicResource ItemBackground}" Foreground="{DynamicResource TextPrimary}"
-                        ToolTip="Neues leeres VSCode-Fenster öffnen">
+                        ToolTip="{loc:T Main.Tooltip.OpenEmptyWindow}">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="6"
@@ -209,7 +210,7 @@
                                     <Image Source="{StaticResource VsCodeLogo}" Width="16" Height="16"
                                            VerticalAlignment="Center"
                                            RenderOptions.BitmapScalingMode="HighQuality" />
-                                    <TextBlock Text="Neu" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{loc:T Taskbar.NewButton}" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
                             <ControlTemplate.Triggers>
@@ -241,20 +242,20 @@
                                         MouseLeftButtonUp="OnTileClick" ToolTip="{Binding FilePath}">
                                     <Border.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="Öffnen" Click="OnMenuOpen" />
-                                            <MenuItem Header="Anpinnen" Click="OnMenuPin"
+                                            <MenuItem Header="{loc:T Ctx.Open}" Click="OnMenuOpen" />
+                                            <MenuItem Header="{loc:T Ctx.Pin}" Click="OnMenuPin"
                                                       Visibility="{Binding IsPinned, Converter={StaticResource InvBoolToVis}}" />
-                                            <MenuItem Header="Pin lösen" Click="OnMenuUnpin"
+                                            <MenuItem Header="{loc:T Ctx.Unpin}" Click="OnMenuUnpin"
                                                       Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
                                             <Separator />
-                                            <MenuItem Header="Umbenennen" Click="OnMenuRename" />
-                                            <MenuItem Header="Originalnamen verwenden" Click="OnMenuResetName" />
-                                            <MenuItem Header="Farbe ändern…" Click="OnMenuSetColor" />
-                                            <MenuItem Header="Farbe zurücksetzen" Click="OnMenuResetColor" />
+                                            <MenuItem Header="{loc:T Ctx.Rename}" Click="OnMenuRename" />
+                                            <MenuItem Header="{loc:T Ctx.UseOriginalName}" Click="OnMenuResetName" />
+                                            <MenuItem Header="{loc:T Ctx.ChangeColor}" Click="OnMenuSetColor" />
+                                            <MenuItem Header="{loc:T Ctx.ResetColor}" Click="OnMenuResetColor" />
                                             <Separator />
-                                            <MenuItem Header="Ausblenden" Click="OnMenuHide"
+                                            <MenuItem Header="{loc:T Ctx.Hide}" Click="OnMenuHide"
                                                       Visibility="{Binding IsHidden, Converter={StaticResource InvBoolToVis}}" />
-                                            <MenuItem Header="Einblenden" Click="OnMenuShow"
+                                            <MenuItem Header="{loc:T Ctx.Show}" Click="OnMenuShow"
                                                       Visibility="{Binding IsHidden, Converter={StaticResource BoolToVis}}" />
                                         </ContextMenu>
                                     </Border.ContextMenu>
@@ -293,12 +294,12 @@
                                                                Foreground="{DynamicResource TextSecondary}" />
                                                     <Ellipse Width="7" Height="7" Margin="5,0,0,0"
                                                              VerticalAlignment="Center" Fill="#FFC400"
-                                                             ToolTip="Uncommittete Änderungen"
+                                                             ToolTip="{loc:T Main.Tooltip.UncommittedChanges}"
                                                              Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
                                                     <StackPanel Orientation="Horizontal" Margin="5,0,0,0"
                                                                 VerticalAlignment="Center"
                                                                 Visibility="{Binding HasAhead, Converter={StaticResource BoolToVis}}"
-                                                                ToolTip="Commits vor dem Upstream">
+                                                                ToolTip="{loc:T Main.Tooltip.CommitsAhead}">
                                                         <TextBlock Text="&#x2191;" FontSize="10"
                                                                    Foreground="{DynamicResource TextSecondary}" />
                                                         <TextBlock Text="{Binding Ahead}" FontSize="10"
@@ -307,7 +308,7 @@
                                                     <StackPanel Orientation="Horizontal" Margin="4,0,0,0"
                                                                 VerticalAlignment="Center"
                                                                 Visibility="{Binding HasBehind, Converter={StaticResource BoolToVis}}"
-                                                                ToolTip="Commits hinter dem Upstream">
+                                                                ToolTip="{loc:T Main.Tooltip.CommitsBehind}">
                                                         <TextBlock Text="&#x2193;" FontSize="10"
                                                                    Foreground="{DynamicResource TextSecondary}" />
                                                         <TextBlock Text="{Binding Behind}" FontSize="10"
@@ -392,13 +393,13 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                 <ToggleButton Style="{StaticResource IconToggleButton}" IsChecked="{Binding ShowHidden}"
                               Width="26" Height="26" FontSize="12" Content="&#x1F441;" Margin="0,0,6,0"
-                              ToolTip="Ausgeblendete anzeigen/verbergen" />
+                              ToolTip="{loc:T Main.Tooltip.ToggleHidden}" />
                 <Button Style="{StaticResource IconButton}" Content="&#x21BB;" Command="{Binding RefreshCommand}"
                         Width="26" Height="26" FontSize="12"
-                        ToolTip="Workspaces neu einlesen" Margin="0,0,6,0" />
+                        ToolTip="{loc:T Main.Tooltip.RefreshWorkspaces}" Margin="0,0,6,0" />
                 <Button Style="{StaticResource IconButton}" Content="&#x2715;" Click="OnClose"
                         Width="26" Height="26" FontSize="11"
-                        ToolTip="Ins Tray schließen" />
+                        ToolTip="{loc:T Taskbar.Tooltip.CloseToTray}" />
             </StackPanel>
         </Grid>
     </Border>
