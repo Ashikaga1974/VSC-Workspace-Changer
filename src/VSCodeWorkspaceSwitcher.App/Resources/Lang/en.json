@@ -34,8 +34,15 @@
     "Taskbar.NewButton": "New",
     "Taskbar.Tooltip.CloseToTray": "Close to tray",
 
+    "Status.Normal": "{0} workspaces · {1} open",
+    "Status.WithHidden": "{0} visible · {1} open · {2} hidden",
+    "Status.OtherWindows.One": "1 more VSCode window open",
+    "Status.OtherWindows.Many": "{0} more VSCode windows open",
+    "Status.OpenFailed": "Open failed: {0}",
+
     "Group.Rename": "Rename group…",
     "Group.Dissolve": "Dissolve group",
+    "Group.Ungrouped": "Ungrouped",
 
     "Ctx.Open": "Open",
     "Ctx.Pin": "Pin",

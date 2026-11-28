@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.Theming;
 using VSCodeWorkspaceSwitcher.App.ViewModels;
 using VSCodeWorkspaceSwitcher.Core.Configuration;
@@ -100,8 +101,8 @@ public partial class App : Application
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
         {
             MessageBox.Show(
-                $"Autostart konnte nicht geändert werden: {ex.Message}",
-                "VSCode Workspaces",
+                Loc.T("Dialog.Autostart.Failed", ex.Message),
+                Loc.T("App.Title"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
@@ -455,8 +456,8 @@ public partial class App : Application
         }
 
         MessageBoxResult answer = MessageBox.Show(
-            "Alle Einstellungen und die Fensterposition auf Standard zurücksetzen?",
-            "VSCode Workspaces",
+            Loc.T("Dialog.Reset.Message"),
+            Loc.T("App.Title"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 

@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using VSCodeWorkspaceSwitcher.App.Localization;
 
 namespace VSCodeWorkspaceSwitcher.App.Configuration;
 
@@ -49,29 +50,29 @@ public static class RevealGesture
     {
         if (modifiers == RevealModifierKeys.None)
         {
-            return "– nicht gesetzt –";
+            return Loc.T("Gesture.NotSet");
         }
 
         List<string> parts = [];
         // Order deliberately fixed (Ctrl, Alt, Shift, Win) so the display stays stable.
         if (modifiers.HasFlag(RevealModifierKeys.Control))
         {
-            parts.Add("Strg");
+            parts.Add(Loc.T("Gesture.Mod.Ctrl"));
         }
 
         if (modifiers.HasFlag(RevealModifierKeys.Alt))
         {
-            parts.Add("Alt");
+            parts.Add(Loc.T("Gesture.Mod.Alt"));
         }
 
         if (modifiers.HasFlag(RevealModifierKeys.Shift))
         {
-            parts.Add("Shift");
+            parts.Add(Loc.T("Gesture.Mod.Shift"));
         }
 
         if (modifiers.HasFlag(RevealModifierKeys.Windows))
         {
-            parts.Add("Win");
+            parts.Add(Loc.T("Gesture.Mod.Win"));
         }
 
         parts.Add(ButtonLabel(button));
@@ -81,9 +82,9 @@ public static class RevealGesture
     /// <summary>German label of the mouse button including the word „klick".</summary>
     private static string ButtonLabel(RevealMouseButton button) => button switch
     {
-        RevealMouseButton.Right => "Rechtsklick",
-        RevealMouseButton.Middle => "Mittelklick",
-        _ => "Linksklick",
+        RevealMouseButton.Right => Loc.T("Gesture.Click.Right"),
+        RevealMouseButton.Middle => Loc.T("Gesture.Click.Middle"),
+        _ => Loc.T("Gesture.Click.Left"),
     };
 
     /// <summary>
@@ -94,28 +95,28 @@ public static class RevealGesture
     {
         if (modifiers == RevealModifierKeys.None || key == Key.None)
         {
-            return "– nicht gesetzt –";
+            return Loc.T("Gesture.NotSet");
         }
 
         List<string> parts = [];
         if (modifiers.HasFlag(RevealModifierKeys.Control))
         {
-            parts.Add("Strg");
+            parts.Add(Loc.T("Gesture.Mod.Ctrl"));
         }
 
         if (modifiers.HasFlag(RevealModifierKeys.Alt))
         {
-            parts.Add("Alt");
+            parts.Add(Loc.T("Gesture.Mod.Alt"));
         }
 
         if (modifiers.HasFlag(RevealModifierKeys.Shift))
         {
-            parts.Add("Shift");
+            parts.Add(Loc.T("Gesture.Mod.Shift"));
         }
 
         if (modifiers.HasFlag(RevealModifierKeys.Windows))
         {
-            parts.Add("Win");
+            parts.Add(Loc.T("Gesture.Mod.Win"));
         }
 
         parts.Add(key.ToString());

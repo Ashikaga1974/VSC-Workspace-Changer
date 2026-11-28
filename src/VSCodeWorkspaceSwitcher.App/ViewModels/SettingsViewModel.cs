@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Input;
 using Microsoft.Win32;
 using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.Mvvm;
 using VSCodeWorkspaceSwitcher.App.Theming;
 
@@ -57,16 +58,16 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>The selectable color scheme options (System follows Windows).</summary>
     public IReadOnlyList<ThemeOption> ThemeOptions { get; } =
     [
-        new("System (Windows)", ThemePreference.System),
-        new("Hell", ThemePreference.Light),
-        new("Dunkel", ThemePreference.Dark),
+        new(Loc.T("Theme.System"), ThemePreference.System),
+        new(Loc.T("Theme.Light"), ThemePreference.Light),
+        new(Loc.T("Theme.Dark"), ThemePreference.Dark),
     ];
 
     /// <summary>The selectable sides for hiding and the start position.</summary>
     public IReadOnlyList<HideSideOption> HideSideOptions { get; } =
     [
-        new("Rechts", HideSide.Right),
-        new("Links", HideSide.Left),
+        new(Loc.T("Side.Right"), HideSide.Right),
+        new(Loc.T("Side.Left"), HideSide.Left),
     ];
 
     private HideSide _selectedHideSide;
@@ -609,7 +610,7 @@ public sealed class SettingsViewModel : ObservableObject
         string initial = RepositoryRoots.Select(r => r.Path).FirstOrDefault(Directory.Exists) ?? string.Empty;
         var dialog = new OpenFolderDialog
         {
-            Title = "Ordner mit Workspaces hinzufügen",
+            Title = Loc.T("Dialog.AddRoot.Title"),
             InitialDirectory = initial,
         };
 

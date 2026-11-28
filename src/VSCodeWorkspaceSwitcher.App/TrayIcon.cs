@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using VSCodeWorkspaceSwitcher.App.Localization;
 
 namespace VSCodeWorkspaceSwitcher.App;
 
@@ -39,7 +40,7 @@ public sealed class TrayIcon : IDisposable
         {
             Visible = true,
             ContextMenuStrip = _menu,
-            Text = "VSCode Workspaces",
+            Text = Loc.T("App.Title"),
         };
         _notifyIcon.DoubleClick += (_, _) => actions.OnShow();
         // Trigger the menu on right click ourselves via the internal ShowContextMenu method: in a WPF host
@@ -79,7 +80,7 @@ public sealed class TrayIcon : IDisposable
         {
             if (workspaces.Count > SubmenuThreshold)
             {
-                var submenu = new ToolStripMenuItem("Workspaces");
+                var submenu = new ToolStripMenuItem(Loc.T("Tray.WorkspacesSubmenu"));
                 foreach (TrayWorkspaceItem workspace in workspaces)
                 {
                     submenu.DropDownItems.Add(CreateWorkspaceItem(workspace));
@@ -98,12 +99,12 @@ public sealed class TrayIcon : IDisposable
             menu.Items.Add(new ToolStripSeparator());
         }
 
-        menu.Items.Add("Anzeigen", null, (_, _) => _actions.OnShow());
-        menu.Items.Add("Aktualisieren", null, (_, _) => _actions.OnRefresh());
+        menu.Items.Add(Loc.T("Tray.Show"), null, (_, _) => _actions.OnShow());
+        menu.Items.Add(Loc.T("Tray.Refresh"), null, (_, _) => _actions.OnRefresh());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Einstellungen…", null, (_, _) => _actions.OnShowSettings());
+        menu.Items.Add(Loc.T("Tray.Settings"), null, (_, _) => _actions.OnShowSettings());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Beenden", null, (_, _) => _actions.OnExit());
+        menu.Items.Add(Loc.T("Tray.Exit"), null, (_, _) => _actions.OnExit());
     }
 
     /// <summary>
@@ -130,9 +131,9 @@ public sealed class TrayIcon : IDisposable
 
         _notifyIcon.Text = runningCount switch
         {
-            <= 0 => "VSCode Workspaces – kein Workspace offen",
-            1 => "VSCode Workspaces – 1 Workspace offen",
-            _ => $"VSCode Workspaces – {runningCount} Workspaces offen",
+            <= 0 => Loc.T("Tray.Running.Zero"),
+            1 => Loc.T("Tray.Running.One"),
+            _ => Loc.T("Tray.Running.Many", runningCount),
         };
     }
 

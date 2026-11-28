@@ -12,6 +12,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.ViewModels;
 
 namespace VSCodeWorkspaceSwitcher.App;
@@ -700,10 +701,10 @@ public partial class MainWindow : Window, ISwitcherWindow
             menu.Items.Add(new Separator());
         }
 
-        var create = new MenuItem { Header = "Neue Gruppe…" };
+        var create = new MenuItem { Header = Loc.T("Ctx.Group.New") };
         create.Click += (_, _) =>
         {
-            string? name = GroupNameDialog.Ask(this, "Name der neuen Gruppe");
+            string? name = GroupNameDialog.Ask(this, Loc.T("Dialog.Group.NewPrompt"));
             if (name is not null)
             {
                 _viewModel.CreateGroupAndAssign(item, name);
@@ -713,7 +714,7 @@ public partial class MainWindow : Window, ISwitcherWindow
 
         if (item.GroupId is not null)
         {
-            var remove = new MenuItem { Header = "Aus Gruppe entfernen" };
+            var remove = new MenuItem { Header = Loc.T("Ctx.Group.RemoveFrom") };
             remove.Click += (_, _) => _viewModel.RemoveFromGroup(item);
             menu.Items.Add(remove);
         }
@@ -727,7 +728,7 @@ public partial class MainWindow : Window, ISwitcherWindow
             return;
         }
 
-        string? name = GroupNameDialog.Ask(this, "Gruppe umbenennen", group.DisplayName);
+        string? name = GroupNameDialog.Ask(this, Loc.T("Dialog.Group.RenamePrompt"), group.DisplayName);
         if (name is not null)
         {
             _viewModel.RenameGroup(group, name);

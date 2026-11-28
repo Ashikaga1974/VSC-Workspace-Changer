@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using VSCodeWorkspaceSwitcher.App.Configuration;
+using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.Mvvm;
 using VSCodeWorkspaceSwitcher.Core.Detection;
 using VSCodeWorkspaceSwitcher.Core.Git;
@@ -86,7 +87,7 @@ public sealed class MainViewModel : ObservableObject
         _settingsStore = settingsStore;
 
         // The expanded state of the ungrouped section is deliberately not persisted (no callback).
-        _ungrouped = new WorkspaceGroupViewModel(null, "Ohne Gruppe", isExpanded: true, onExpandedChanged: null);
+        _ungrouped = new WorkspaceGroupViewModel(null, Loc.T("Group.Ungrouped"), isExpanded: true, onExpandedChanged: null);
 
         OpenWorkspaceCommand = new RelayCommand<WorkspaceItemViewModel>(OpenWorkspace);
         OpenEmptyWindowCommand = new RelayCommand(OpenEmptyWindow);
@@ -646,13 +647,13 @@ public sealed class MainViewModel : ObservableObject
         int otherCount = others.Count;
         HasOtherWindows = otherCount > 0;
         OtherWindowsText = otherCount == 1
-            ? "1 weiteres VSCode-Fenster offen"
-            : $"{otherCount} weitere VSCode-Fenster offen";
+            ? Loc.T("Status.OtherWindows.One")
+            : Loc.T("Status.OtherWindows.Many", otherCount);
 
         int hiddenCount = _allWorkspaces.Count(w => w.IsHidden);
         StatusText = hiddenCount > 0
-            ? $"{Workspaces.Count} sichtbar · {runningCount} offen · {hiddenCount} ausgeblendet"
-            : $"{Workspaces.Count} Workspaces · {runningCount} offen";
+            ? Loc.T("Status.WithHidden", Workspaces.Count, runningCount, hiddenCount)
+            : Loc.T("Status.Normal", Workspaces.Count, runningCount);
     }
 
     /// <summary>
@@ -712,7 +713,7 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.FileNotFoundException or System.IO.IOException)
         {
-            StatusText = $"Öffnen fehlgeschlagen: {ex.Message}";
+            StatusText = Loc.T("Status.OpenFailed", ex.Message);
         }
     }
 
@@ -725,7 +726,7 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.IOException)
         {
-            StatusText = $"Öffnen fehlgeschlagen: {ex.Message}";
+            StatusText = Loc.T("Status.OpenFailed", ex.Message);
         }
     }
 
