@@ -1,0 +1,32 @@
+{
+  "meta": {
+    "culture": "fr",
+    "name": "Français",
+    "author": "your name (optional)",
+    "appVersion": "0.0.10"
+  },
+  "strings": {
+    "App.Title": "Espaces de travail VSCode",
+
+    "Tray.Show": "Afficher",
+    "Tray.Refresh": "Actualiser",
+    "Tray.Settings": "Paramètres…",
+    "Tray.Exit": "Quitter",
+    "Tray.Running.Zero": "Espaces de travail VSCode – aucun espace ouvert",
+    "Tray.Running.One": "Espaces de travail VSCode – 1 espace ouvert",
+    "Tray.Running.Many": "Espaces de travail VSCode – {0} espaces ouverts",
+
+    "Status.Normal": "{0} espaces de travail · {1} ouverts",
+    "Status.OpenFailed": "Échec de l'ouverture : {0}",
+
+    "Settings.Title": "Paramètres",
+    "Settings.Language": "Langue",
+    "Settings.Tab.General": "Général",
+    "Settings.SaveAndClose": "Enregistrer et fermer",
+    "Settings.Reset": "Réinitialiser",
+
+    "Dialog.Ok": "OK",
+    "Dialog.Cancel": "Annuler",
+    "Dialog.Reset.Message": "Réinitialiser tous les paramètres et la position de la fenêtre ?"
+  }
+}
