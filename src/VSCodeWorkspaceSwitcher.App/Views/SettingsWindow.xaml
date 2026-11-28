@@ -7,7 +7,7 @@
         xmlns:loc="clr-namespace:VSCodeWorkspaceSwitcher.App.Localization"
         mc:Ignorable="d"
         Title="{loc:T Settings.Title}"
-        Width="340" SizeToContent="Height"
+        Width="340" SizeToContent="Height" MaxHeight="780"
         WindowStyle="None" ResizeMode="NoResize"
         AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" Topmost="True"
@@ -23,6 +23,121 @@
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+        <!-- Explanatory one-liner shown beneath a setting's control (replaces tooltips). -->
+        <Style x:Key="HintLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <!-- ===================== Overlay scrollbar (taken from MainWindow) =====================
+             Narrow, rounded bar in the VS Code style; overlays the content and fades in on hover. -->
+        <Style x:Key="OverlayScrollThumb" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBorder" CornerRadius="3" Margin="2,0"
+                                Background="{DynamicResource ScrollThumb}" SnapsToDevicePixels="True" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background"
+                                        Value="{DynamicResource ScrollThumbHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="OverlayScrollBar" TargetType="ScrollBar">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid x:Name="Root" Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource OverlayScrollThumb}" />
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand"
+                                                  Opacity="0" Focusable="False" />
+                                </Track.IncreaseRepeatButton>
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand"
+                                                  Opacity="0" Focusable="False" />
+                                </Track.DecreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Vertical">
+                    <Setter Property="Width" Value="8" />
+                </Trigger>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Height" Value="8" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="OverlayScrollViewer" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                    Content="{TemplateBinding Content}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    Margin="{TemplateBinding Padding}"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Orientation="Vertical"
+                                       Style="{StaticResource OverlayScrollBar}"
+                                       HorizontalAlignment="Right"
+                                       Opacity="0" Cursor="Arrow"
+                                       Value="{TemplateBinding VerticalOffset}"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PART_VerticalScrollBar"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.15" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="PART_VerticalScrollBar"
+                                                             Storyboard.TargetProperty="Opacity"
+                                                             To="0" Duration="0:0:0.35" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
 
@@ -75,7 +190,10 @@
                                     Margin="0,0,0,14">
                                 <TabPanel IsItemsHost="True" />
                             </Border>
-                            <ContentPresenter Grid.Row="1" ContentSource="SelectedContent" />
+                            <ScrollViewer Grid.Row="1" Style="{StaticResource OverlayScrollViewer}"
+                                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ContentPresenter ContentSource="SelectedContent" />
+                            </ScrollViewer>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -315,10 +433,15 @@
     <Border CornerRadius="12" Background="{DynamicResource CardBackground}"
             BorderBrush="{DynamicResource WindowBorder}" BorderThickness="1"
             Padding="14,12">
-        <StackPanel>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Grid Margin="0,0,0,12">
+            <Grid Grid.Row="0" Margin="0,0,0,12">
                 <TextBlock Text="{loc:T Settings.Title}" FontSize="13" FontWeight="SemiBold"
                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
                 <Button Content="&#x2715;" HorizontalAlignment="Right" Click="OnClose"
@@ -327,7 +450,7 @@
                         Foreground="{DynamicResource TextSecondary}" FontSize="11" />
             </Grid>
 
-            <TabControl Style="{StaticResource SettingsTabs}">
+            <TabControl Grid.Row="1" Style="{StaticResource SettingsTabs}">
 
                 <!-- ============================ General ============================ -->
                 <TabItem Header="{loc:T Settings.Tab.General}" Style="{StaticResource SettingsTab}">
@@ -335,6 +458,7 @@
 
                         <!-- UI language: built-in plus user-supplied catalogs; switches live. -->
                         <TextBlock Text="{loc:T Settings.Language}" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{loc:T Settings.Language.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,6" />
                         <ComboBox ItemsSource="{Binding LanguageOptions}"
                                   SelectedValuePath="Culture" SelectedValue="{Binding SelectedLanguage}"
                                   FontSize="12" Margin="0,0,0,4">
@@ -363,6 +487,7 @@
 
                         <!-- Workspace folders (multiple roots) -->
                         <TextBlock Text="{loc:T Settings.WorkspaceFolders}" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{loc:T Settings.WorkspaceFolders.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,6" />
                         <ItemsControl ItemsSource="{Binding RepositoryRoots}" Margin="0,0,0,4">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -392,7 +517,7 @@
                                 Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
 
                         <!-- Search depth -->
-                        <Grid Margin="0,2,0,10">
+                        <Grid Margin="0,2,0,2">
                             <TextBlock Text="{loc:T Settings.ScanDepth}" Style="{StaticResource SectionLabel}" />
                             <TextBlock Text="{Binding ScanDepth}" HorizontalAlignment="Right"
                                        Foreground="{DynamicResource TextSecondary}" FontSize="12" />
@@ -400,9 +525,10 @@
                                     Minimum="0" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding ScanDepth}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.ScanDepth.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Refresh interval -->
-                        <Grid Margin="0,2,0,10">
+                        <Grid Margin="0,2,0,2">
                             <TextBlock Text="{loc:T Settings.RefreshInterval}" Style="{StaticResource SectionLabel}" />
                             <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                 <Run Text="{Binding RefreshIntervalSeconds}" /><Run Text=" s" />
@@ -411,9 +537,10 @@
                                     Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding RefreshIntervalSeconds}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.RefreshInterval.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Directory scan interval (new/removed workspaces) -->
-                        <Grid Margin="0,2,0,10">
+                        <Grid Margin="0,2,0,2">
                             <TextBlock Text="{loc:T Settings.DirectoryScan}" Style="{StaticResource SectionLabel}" />
                             <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                 <Run Text="{Binding DirectoryScanIntervalSeconds}" /><Run Text=" s" />
@@ -422,10 +549,12 @@
                                     Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
                                     Value="{Binding DirectoryScanIntervalSeconds}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.DirectoryScan.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Toggles -->
                         <CheckBox Content="{loc:T Settings.Autostart}" IsChecked="{Binding Autostart}"
                                   Margin="0,2,0,0" />
+                        <TextBlock Text="{loc:T Settings.Autostart.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
                     </StackPanel>
                 </TabItem>
 
@@ -435,6 +564,7 @@
 
                         <!-- Theme -->
                         <TextBlock Text="{loc:T Settings.Theme}" Style="{StaticResource SectionLabel}" />
+                        <TextBlock Text="{loc:T Settings.Theme.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,6" />
                         <ComboBox ItemsSource="{Binding ThemeOptions}"
                                   SelectedValuePath="Value" SelectedValue="{Binding SelectedTheme}"
                                   FontSize="12" Margin="0,0,0,12">
@@ -447,11 +577,11 @@
 
                         <!-- Compact tiles: reduced height, no git line -->
                         <CheckBox Content="{loc:T Settings.CompactTiles}" IsChecked="{Binding CompactMode}"
-                                  Margin="0,0,0,12"
-                                  ToolTip="{loc:T Settings.Tooltip.CompactTiles}" />
+                                  Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.CompactTiles.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Opacity -->
-                        <Grid Margin="0,2,0,10">
+                        <Grid Margin="0,2,0,2">
                             <TextBlock Text="{loc:T Settings.Opacity}" Style="{StaticResource SectionLabel}" />
                             <TextBlock Text="{Binding Opacity, StringFormat={}{0:P0}}" HorizontalAlignment="Right"
                                        Foreground="{DynamicResource TextSecondary}" FontSize="12" />
@@ -459,9 +589,10 @@
                                     Minimum="0.3" Maximum="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                     Value="{Binding Opacity}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.Opacity.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Window height -->
-                        <Grid Margin="0,2,0,10">
+                        <Grid Margin="0,2,0,2">
                             <TextBlock Text="{loc:T Settings.WindowHeight}" Style="{StaticResource SectionLabel}" />
                             <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                 <Run Text="{Binding WindowHeight}" /><Run Text=" px" />
@@ -470,6 +601,7 @@
                                     Minimum="200" Maximum="800" TickFrequency="10" IsSnapToTickEnabled="True"
                                     Value="{Binding WindowHeight}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.WindowHeight.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Max entries for other windows -->
                         <Grid Margin="0,2,0,2">
@@ -480,6 +612,7 @@
                                     Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding MaxOtherWindowEntries}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.MaxOtherEntries.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Relevant only in the elongated mode: gaps of the bottom bar. The width adapts
                              automatically to the monitor width (minus side gap / token monitor). -->
@@ -487,7 +620,7 @@
                             <Border Height="1" Margin="0,6,0,10" Background="{DynamicResource CardBorder}" />
                             <TextBlock Text="{loc:T Settings.ElongatedBar}" Style="{StaticResource SectionLabel}" />
 
-                            <Grid Margin="0,2,0,10">
+                            <Grid Margin="0,2,0,2">
                                 <TextBlock Text="{loc:T Settings.BottomGap}" Style="{StaticResource SectionLabel}" />
                                 <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
                                     <Run Text="{Binding TaskbarBottomGap}" /><Run Text=" px" />
@@ -496,6 +629,7 @@
                                         Minimum="0" Maximum="120" TickFrequency="2" IsSnapToTickEnabled="True"
                                         Value="{Binding TaskbarBottomGap}" />
                             </Grid>
+                            <TextBlock Text="{loc:T Settings.BottomGap.Hint}" Style="{StaticResource HintLabel}" />
 
                             <Grid Margin="0,2,0,2">
                                 <TextBlock Text="{loc:T Settings.SideGap}" Style="{StaticResource SectionLabel}" />
@@ -506,6 +640,7 @@
                                         Minimum="0" Maximum="400" TickFrequency="4" IsSnapToTickEnabled="True"
                                         Value="{Binding TaskbarSideGap}" />
                             </Grid>
+                            <TextBlock Text="{loc:T Settings.SideGap.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,0" />
                         </StackPanel>
                     </StackPanel>
                 </TabItem>
@@ -517,15 +652,18 @@
                         <!-- Elongated bar at the bottom edge (alternative layout). The side options
                              (hide/start side/reveal) only take effect in the vertical mode. -->
                         <CheckBox Content="{loc:T Settings.TaskbarMode}" IsChecked="{Binding TaskbarMode}"
-                                  ToolTip="{loc:T Settings.Tooltip.TaskbarMode}" />
+                                  Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.TaskbarMode.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Side options only useful in vertical mode -> gray out in taskbar mode. -->
                         <StackPanel IsEnabled="{Binding IsVerticalMode}">
-                        <CheckBox Content="{loc:T Settings.Topmost}" IsChecked="{Binding Topmost}" />
-                        <CheckBox Content="{loc:T Settings.AutoHide}" IsChecked="{Binding AutoHide}" />
+                        <CheckBox Content="{loc:T Settings.Topmost}" IsChecked="{Binding Topmost}" Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.Topmost.Hint}" Style="{StaticResource HintLabel}" />
+                        <CheckBox Content="{loc:T Settings.AutoHide}" IsChecked="{Binding AutoHide}" Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.AutoHide.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Side for hiding and start position -->
-                        <Grid Margin="0,0,0,8">
+                        <Grid Margin="0,0,0,2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -542,9 +680,11 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.HideSide.Hint}" Style="{StaticResource HintLabel}" />
 
                         <CheckBox Content="{loc:T Settings.RevealOnClick}"
-                                  IsChecked="{Binding RevealOnCtrlClick}" />
+                                  IsChecked="{Binding RevealOnCtrlClick}" Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.RevealOnClick.Hint}" Style="{StaticResource HintLabel}" />
 
                         <!-- Set the reveal combination (modifier + mouse button) via capture -->
                         <Grid Margin="0,0,0,8" IsEnabled="{Binding RevealOnCtrlClick}">
@@ -577,7 +717,8 @@
                         <Border Height="1" Margin="0,8,0,8" Background="{DynamicResource CardBorder}" />
                         <CheckBox Content="{loc:T Settings.ClickThrough}"
                                   IsChecked="{Binding ClickThroughEnabled}"
-                                  ToolTip="{loc:T Settings.Tooltip.ClickThrough}" />
+                                  Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.ClickThrough.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,0" />
                         <Grid Margin="0,6,0,0" IsEnabled="{Binding ClickThroughEnabled}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -604,7 +745,8 @@
                         <StackPanel Visibility="{Binding IsTokenMonitorRunning, Converter={StaticResource BoolToVis}}">
                         <CheckBox Content="{loc:T Settings.StackOverMonitor}"
                                   IsChecked="{Binding TokenMonitorStackingEnabled}"
-                                  ToolTip="{loc:T Settings.Tooltip.StackOverMonitor}" />
+                                  Margin="0,0,0,2" />
+                        <TextBlock Text="{loc:T Settings.StackOverMonitor.Hint}" Style="{StaticResource HintLabel}" />
 
                         <Grid Margin="0,0,0,2" IsEnabled="{Binding TokenMonitorStackingEnabled}">
                             <Grid.ColumnDefinitions>
@@ -619,15 +761,14 @@
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="{loc:T Settings.Process}" VerticalAlignment="Center"
                                        Margin="0,0,8,4" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
                             <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4"
-                                     Text="{Binding TokenMonitorProcessName, UpdateSourceTrigger=LostFocus}"
-                                     ToolTip="{loc:T Settings.Tooltip.Process}" />
+                                     Text="{Binding TokenMonitorProcessName, UpdateSourceTrigger=LostFocus}" />
 
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="{loc:T Settings.WindowTitleLabel}" VerticalAlignment="Center"
                                        Margin="0,0,8,0" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
                             <TextBox Grid.Row="1" Grid.Column="1"
-                                     Text="{Binding TokenMonitorWindowTitle, UpdateSourceTrigger=LostFocus}"
-                                     ToolTip="{loc:T Settings.Tooltip.WindowTitle}" />
+                                     Text="{Binding TokenMonitorWindowTitle, UpdateSourceTrigger=LostFocus}" />
                         </Grid>
+                        <TextBlock Text="{loc:T Settings.MonitorFields.Hint}" Style="{StaticResource HintLabel}" Margin="0,6,0,0" />
                         </StackPanel>
                         </StackPanel>
                     </StackPanel>
@@ -635,7 +776,7 @@
             </TabControl>
 
             <!-- Actions (below the tabs) -->
-            <Grid Margin="0,14,0,0">
+            <Grid Grid.Row="2" Margin="0,14,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="8" />
@@ -655,6 +796,6 @@
                         Background="{DynamicResource ItemBackground}"
                         Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
             </Grid>
-        </StackPanel>
+        </Grid>
     </Border>
 </Window>
