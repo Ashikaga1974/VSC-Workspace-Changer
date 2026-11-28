@@ -1,5 +1,7 @@
 # VSCodeWorkspaceSwitcher
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/buellsunited)
+
 A small WPF widget for Windows that scans for `.code-workspace` files under
 configurable root directories and lists them as a quick switcher bar. It shows
 the currently running VS Code workspace and lets you switch between workspaces
@@ -70,3 +72,11 @@ dotnet run --project src/VSCodeWorkspaceSwitcher.App
 ```powershell
 dotnet test VSCodeWorkspaceSwitcher.slnx
 ```
+
+## Support
+
+VSCodeWorkspaceSwitcher is free and open source, developed and maintained in my
+spare time. If it's useful to you, a contribution is welcome — but never
+required. No feature will ever be paywalled.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/buellsunited)
