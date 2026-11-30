@@ -288,8 +288,9 @@ public sealed class MainViewModel : ObservableObject
         {
             _allWorkspaces.Add(new WorkspaceItemViewModel(
                 info,
-                // A manually set color takes precedence over the one from the workspace file.
-                BrushFromHex(ov?.ColorOverride ?? info.Color),
+                // A manually set color takes precedence over the one from the workspace file. An empty or
+                // whitespace override must not shadow the file color – treat it as "no override".
+                BrushFromHex(string.IsNullOrWhiteSpace(ov?.ColorOverride) ? info.Color : ov!.ColorOverride),
                 ov?.CustomName,
                 ov?.Hidden ?? false,
                 ov?.Pinned ?? false,

@@ -4,7 +4,9 @@ namespace VSCodeWorkspaceSwitcher.Core.Scanning;
 
 /// <summary>
 /// Reads the workspace color from a .code-workspace file. Prefers "peacock.color" set by the Peacock
-/// extension; otherwise falls back to the most visible colorCustomizations.
+/// extension; otherwise falls back to the most visible colorCustomizations. When the .code-workspace file
+/// itself carries no color, the referenced folders' .vscode/settings.json are consulted – that is where
+/// Peacock stores the color for a plain folder workspace.
 /// </summary>
 public static class WorkspaceColorExtractor
 {
@@ -33,33 +35,117 @@ public static class WorkspaceColorExtractor
             using FileStream stream = File.OpenRead(workspaceFilePath);
             using JsonDocument doc = JsonDocument.Parse(stream, DocOptions);
 
-            if (!doc.RootElement.TryGetProperty("settings", out JsonElement settings)
-                || settings.ValueKind != JsonValueKind.Object)
+            // Primary: the "settings" block inside the .code-workspace file.
+            if (doc.RootElement.TryGetProperty("settings", out JsonElement settings)
+                && settings.ValueKind == JsonValueKind.Object
+                && ColorFromSettings(settings) is { } workspaceColor)
             {
-                return null;
+                return workspaceColor;
             }
 
-            // Peacock is the primary source – covers the normal case.
-            if (settings.TryGetProperty("peacock.color", out JsonElement peacock)
-                && peacock.ValueKind == JsonValueKind.String)
-            {
-                return Normalize(peacock.GetString());
-            }
+            // Fallback: Peacock stores the color of a folder workspace in the folder's
+            // .vscode/settings.json, not in the .code-workspace file.
+            return ColorFromReferencedFolders(doc.RootElement, workspaceFilePath);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
-            if (settings.TryGetProperty("workbench.colorCustomizations", out JsonElement custom)
-                && custom.ValueKind == JsonValueKind.Object)
+    /// <summary>
+    /// Reads the color from a VSCode settings object (peacock.color first, then the most visible
+    /// colorCustomizations), or null when none is present.
+    /// </summary>
+    private static string? ColorFromSettings(JsonElement settings)
+    {
+        // Peacock is the primary source – covers the normal case.
+        if (settings.TryGetProperty("peacock.color", out JsonElement peacock)
+            && peacock.ValueKind == JsonValueKind.String
+            && Normalize(peacock.GetString()) is { } peacockColor)
+        {
+            return peacockColor;
+        }
+
+        if (settings.TryGetProperty("workbench.colorCustomizations", out JsonElement custom)
+            && custom.ValueKind == JsonValueKind.Object)
+        {
+            foreach (string key in ColorCustomizationKeys)
             {
-                foreach (string key in ColorCustomizationKeys)
+                if (custom.TryGetProperty(key, out JsonElement value)
+                    && value.ValueKind == JsonValueKind.String
+                    && Normalize(value.GetString()) is { } customColor)
                 {
-                    if (custom.TryGetProperty(key, out JsonElement value)
-                        && value.ValueKind == JsonValueKind.String)
-                    {
-                        return Normalize(value.GetString());
-                    }
+                    return customColor;
                 }
             }
+        }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Iterates the folders referenced by the .code-workspace file and returns the first color found in a
+    /// folder's .vscode/settings.json. Folder paths are resolved relative to the .code-workspace file.
+    /// </summary>
+    private static string? ColorFromReferencedFolders(JsonElement root, string workspaceFilePath)
+    {
+        if (!root.TryGetProperty("folders", out JsonElement folders)
+            || folders.ValueKind != JsonValueKind.Array)
+        {
             return null;
+        }
+
+        string? baseDir = Path.GetDirectoryName(workspaceFilePath);
+        if (baseDir is null)
+        {
+            return null;
+        }
+
+        foreach (JsonElement folder in folders.EnumerateArray())
+        {
+            if (folder.ValueKind != JsonValueKind.Object
+                || !folder.TryGetProperty("path", out JsonElement pathElement)
+                || pathElement.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            string? relativePath = pathElement.GetString();
+            if (string.IsNullOrWhiteSpace(relativePath))
+            {
+                continue;
+            }
+
+            string settingsPath = Path.Combine(baseDir, relativePath, ".vscode", "settings.json");
+            if (ColorFromSettingsFile(settingsPath) is { } color)
+            {
+                return color;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Reads a .vscode/settings.json (JSONC) and extracts the color. Peacock writes its keys at the top level
+    /// of that file (not under a "settings" node). Returns null when the file is missing or unreadable.
+    /// </summary>
+    private static string? ColorFromSettingsFile(string settingsPath)
+    {
+        if (!File.Exists(settingsPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            using FileStream stream = File.OpenRead(settingsPath);
+            using JsonDocument doc = JsonDocument.Parse(stream, DocOptions);
+
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                ? ColorFromSettings(doc.RootElement)
+                : null;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
