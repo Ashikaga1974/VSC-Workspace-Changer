@@ -10,6 +10,7 @@ using VSCodeWorkspaceSwitcher.Core.Detection;
 using VSCodeWorkspaceSwitcher.Core.Git;
 using VSCodeWorkspaceSwitcher.Core.Launch;
 using VSCodeWorkspaceSwitcher.Core.Models;
+using VSCodeWorkspaceSwitcher.Core.Ordering;
 using VSCodeWorkspaceSwitcher.Core.Scanning;
 using VSCodeWorkspaceSwitcher.Core.Search;
 
@@ -854,8 +855,10 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Assigns the workspace to the chosen group and rebuilds the display.</summary>
     public void AssignToGroup(WorkspaceItemViewModel item, WorkspaceGroupViewModel group)
     {
+        string? previousId = item.GroupId;
         item.GroupId = group.Id;
         GetOrCreateOverride(item.FilePath).GroupId = group.Id;
+        RemoveGroupIfEmpty(previousId);
         _settingsStore.Save(_settings);
         ApplyFilter();
     }
@@ -863,10 +866,32 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Removes the workspace from its group (the „Ohne Gruppe" section).</summary>
     public void RemoveFromGroup(WorkspaceItemViewModel item)
     {
+        string? previousId = item.GroupId;
         item.GroupId = null;
         GetOrCreateOverride(item.FilePath).GroupId = null;
+        RemoveGroupIfEmpty(previousId);
         _settingsStore.Save(_settings);
         ApplyFilter();
+    }
+
+    /// <summary>
+    /// Deletes a group once no workspace references it anymore. An empty group has no visible header and
+    /// would otherwise linger in the settings. The overrides are the source of truth (not the scanned list),
+    /// so assignments of workspaces under a temporarily unavailable root keep their group alive.
+    /// Does not save – the caller does.
+    /// </summary>
+    private void RemoveGroupIfEmpty(string? groupId)
+    {
+        if (groupId is null
+            || _settings.WorkspaceOverrides.Values.Any(o => string.Equals(o.GroupId, groupId, StringComparison.Ordinal)))
+        {
+            return;
+        }
+
+        if (_settings.Groups.RemoveAll(g => g.Id == groupId) > 0)
+        {
+            SyncGroups();
+        }
     }
 
     /// <summary>
@@ -898,8 +923,46 @@ public sealed class MainViewModel : ObservableObject
             SyncGroups();
         }
 
+        string? previousId = item.GroupId;
         item.GroupId = groupId;
         GetOrCreateOverride(item.FilePath).GroupId = groupId;
+        if (previousId != groupId)
+        {
+            RemoveGroupIfEmpty(previousId);
+        }
+
+        _settingsStore.Save(_settings);
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Moves a group onto the position of the target group (drag-to-sort of the section headers), renumbers
+    /// all groups and persists. The „Ohne Gruppe" section is neither movable nor a target – it stays last.
+    /// </summary>
+    public void MoveGroup(WorkspaceGroupViewModel group, WorkspaceGroupViewModel target)
+    {
+        if (group.Id is not string id || target.Id is not string targetId)
+        {
+            return;
+        }
+
+        List<WorkspaceGroup> ordered = _settings.Groups
+            .OrderBy(g => g.SortOrder)
+            .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        WorkspaceGroup? moving = ordered.FirstOrDefault(g => g.Id == id);
+        WorkspaceGroup? onto = ordered.FirstOrDefault(g => g.Id == targetId);
+        if (moving is null || onto is null || !ListReorder.MoveOnto(ordered, moving, onto))
+        {
+            return;
+        }
+
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            ordered[i].SortOrder = i;
+        }
+
+        SyncGroups();
         _settingsStore.Save(_settings);
         ApplyFilter();
     }

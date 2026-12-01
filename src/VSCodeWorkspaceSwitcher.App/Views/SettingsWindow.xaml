@@ -30,7 +30,63 @@
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
             <Setter Property="FontSize" Value="10" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <!-- ===================== Section cards (same pattern as the BcContainerTool settings) =====================
+             A card groups related settings: icon header on a subtle band, rows separated by hairlines. -->
+        <Style x:Key="SettingsCard" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+
+        <!-- Inner radius 7 = outer radius 8 minus the 1 px card border, so the band stays inside the corners. -->
+        <Style x:Key="SettingsCardHead" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ItemBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="CornerRadius" Value="7,7,0,0" />
+            <Setter Property="Padding" Value="10,6" />
+        </Style>
+
+        <Style x:Key="SettingsCardIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe UI Emoji" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="SettingsCardTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- Small right-aligned note in the card header (e.g. "upright mode only"). -->
+        <Style x:Key="SettingsCardTag" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Margin" Value="8,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="SettingsCardBody" TargetType="StackPanel">
+            <Setter Property="Margin" Value="10,0" />
+        </Style>
+
+        <!-- One setting inside a card -->
+        <Style x:Key="SettingsRow" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,8" />
+        </Style>
+
+        <Style x:Key="SettingsRowDivider" TargetType="Border">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource CardBorder}" />
         </Style>
 
         <!-- ===================== Overlay scrollbar (taken from MainWindow) =====================
@@ -456,105 +512,161 @@
                 <TabItem Header="{loc:T Settings.Tab.General}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
-                        <!-- UI language: built-in plus user-supplied catalogs; switches live. -->
-                        <TextBlock Text="{loc:T Settings.Language}" Style="{StaticResource SectionLabel}" />
-                        <TextBlock Text="{loc:T Settings.Language.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,6" />
-                        <ComboBox ItemsSource="{Binding LanguageOptions}"
-                                  SelectedValuePath="Culture" SelectedValue="{Binding SelectedLanguage}"
-                                  FontSize="12" Margin="0,0,0,4">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding DisplayName}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <TextBlock Text="{Binding LanguageCompleteness}" FontSize="10" Margin="0,0,0,6"
-                                   Foreground="{DynamicResource TextSecondary}" />
-                        <WrapPanel Margin="0,0,0,12">
-                            <Button Content="{loc:T Settings.Language.OpenFolder}" Click="OnOpenLanguageFolder"
-                                    Padding="8,4" Margin="0,0,6,6" Cursor="Hand" FontSize="12"
-                                    Background="{DynamicResource ControlBackground}"
-                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
-                            <Button Content="{loc:T Settings.Language.NewFromTemplate}" Click="OnCreateLanguageTemplate"
-                                    Padding="8,4" Margin="0,0,6,6" Cursor="Hand" FontSize="12"
-                                    Background="{DynamicResource ControlBackground}"
-                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
-                            <Button Content="{loc:T Settings.Language.Reload}" Click="OnReloadLanguages"
-                                    Padding="8,4" Margin="0,0,0,6" Cursor="Hand" FontSize="12"
-                                    Background="{DynamicResource ControlBackground}"
-                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
-                        </WrapPanel>
-
-                        <!-- Workspace folders (multiple roots) -->
-                        <TextBlock Text="{loc:T Settings.WorkspaceFolders}" Style="{StaticResource SectionLabel}" />
-                        <TextBlock Text="{loc:T Settings.WorkspaceFolders.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,6" />
-                        <ItemsControl ItemsSource="{Binding RepositoryRoots}" Margin="0,0,0,4">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,0,0,3">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource TextPrimary}" ToolTip="{Binding Path}" />
-                                            <TextBlock Text="{loc:T Settings.FolderMissing}" FontSize="10" Foreground="#E06C6C"
-                                                       Visibility="{Binding Exists, Converter={StaticResource InvBoolToVis}}" />
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Content="&#x2715;" Command="{Binding RemoveCommand}"
-                                                Width="22" Height="22" Padding="0" Margin="6,0,0,0" Cursor="Hand" FontSize="11"
+                        <!-- Card: workspace folders (multiple roots) and search depth -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F4C1;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.Workspaces}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <TextBlock Text="{loc:T Settings.WorkspaceFolders}" Style="{StaticResource SectionLabel}" Margin="0" />
+                                        <TextBlock Text="{loc:T Settings.WorkspaceFolders.Hint}" Style="{StaticResource HintLabel}" Margin="0,2,0,6" />
+                                        <ItemsControl ItemsSource="{Binding RepositoryRoots}" Margin="0,0,0,4">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,0,0,3">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Path}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource TextPrimary}" ToolTip="{Binding Path}" />
+                                                            <TextBlock Text="{loc:T Settings.FolderMissing}" FontSize="10" Foreground="#E06C6C"
+                                                                       Visibility="{Binding Exists, Converter={StaticResource InvBoolToVis}}" />
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1" Content="&#x2715;" Command="{Binding RemoveCommand}"
+                                                                Width="22" Height="22" Padding="0" Margin="6,0,0,0" Cursor="Hand" FontSize="11"
+                                                                Background="{DynamicResource ControlBackground}"
+                                                                Foreground="{DynamicResource TextPrimary}" BorderThickness="0"
+                                                                VerticalAlignment="Top" ToolTip="{loc:T Settings.Tooltip.RemoveFolder}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button Content="{loc:T Settings.AddFolder}" Command="{Binding AddRootCommand}"
+                                                Padding="8,4" Cursor="Hand" FontSize="12" HorizontalAlignment="Left"
                                                 Background="{DynamicResource ControlBackground}"
-                                                Foreground="{DynamicResource TextPrimary}" BorderThickness="0"
-                                                VerticalAlignment="Top" ToolTip="{loc:T Settings.Tooltip.RemoveFolder}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Content="{loc:T Settings.AddFolder}" Command="{Binding AddRootCommand}"
-                                Margin="0,0,0,12" Padding="8,4" Cursor="Hand" FontSize="12" HorizontalAlignment="Left"
-                                Background="{DynamicResource ControlBackground}"
-                                Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                                Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.ScanDepth}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock Text="{Binding ScanDepth}" HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="0" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding ScanDepth}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.ScanDepth.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Search depth -->
-                        <Grid Margin="0,2,0,2">
-                            <TextBlock Text="{loc:T Settings.ScanDepth}" Style="{StaticResource SectionLabel}" />
-                            <TextBlock Text="{Binding ScanDepth}" HorizontalAlignment="Right"
-                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
-                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                    Minimum="0" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
-                                    Value="{Binding ScanDepth}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.ScanDepth.Hint}" Style="{StaticResource HintLabel}" />
+                        <!-- Card: polling intervals (open workspaces, directory scan) -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x23F1;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.Intervals}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.RefreshInterval}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding RefreshIntervalSeconds}" /><Run Text=" s" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding RefreshIntervalSeconds}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.RefreshInterval.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.DirectoryScan}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding DirectoryScanIntervalSeconds}" /><Run Text=" s" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
+                                                    Value="{Binding DirectoryScanIntervalSeconds}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.DirectoryScan.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Refresh interval -->
-                        <Grid Margin="0,2,0,2">
-                            <TextBlock Text="{loc:T Settings.RefreshInterval}" Style="{StaticResource SectionLabel}" />
-                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
-                                <Run Text="{Binding RefreshIntervalSeconds}" /><Run Text=" s" />
-                            </TextBlock>
-                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                    Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True"
-                                    Value="{Binding RefreshIntervalSeconds}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.RefreshInterval.Hint}" Style="{StaticResource HintLabel}" />
+                        <!-- Card: UI language (built-in plus user-supplied catalogs; switches live) -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F310;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Language}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}" Margin="0,8,0,2">
+                                        <ComboBox ItemsSource="{Binding LanguageOptions}"
+                                                  SelectedValuePath="Culture" SelectedValue="{Binding SelectedLanguage}"
+                                                  FontSize="12">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding DisplayName}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Text="{Binding LanguageCompleteness}" FontSize="10" Margin="0,4,0,0"
+                                                   Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBlock Text="{loc:T Settings.Language.Hint}" Style="{StaticResource HintLabel}" Margin="0,2,0,6" />
+                                        <WrapPanel>
+                                            <Button Content="{loc:T Settings.Language.OpenFolder}" Click="OnOpenLanguageFolder"
+                                                    Padding="8,4" Margin="0,0,6,6" Cursor="Hand" FontSize="12"
+                                                    Background="{DynamicResource ControlBackground}"
+                                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                            <Button Content="{loc:T Settings.Language.NewFromTemplate}" Click="OnCreateLanguageTemplate"
+                                                    Padding="8,4" Margin="0,0,6,6" Cursor="Hand" FontSize="12"
+                                                    Background="{DynamicResource ControlBackground}"
+                                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                            <Button Content="{loc:T Settings.Language.Reload}" Click="OnReloadLanguages"
+                                                    Padding="8,4" Margin="0,0,0,6" Cursor="Hand" FontSize="12"
+                                                    Background="{DynamicResource ControlBackground}"
+                                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Directory scan interval (new/removed workspaces) -->
-                        <Grid Margin="0,2,0,2">
-                            <TextBlock Text="{loc:T Settings.DirectoryScan}" Style="{StaticResource SectionLabel}" />
-                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
-                                <Run Text="{Binding DirectoryScanIntervalSeconds}" /><Run Text=" s" />
-                            </TextBlock>
-                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                    Minimum="5" Maximum="120" TickFrequency="5" IsSnapToTickEnabled="True"
-                                    Value="{Binding DirectoryScanIntervalSeconds}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.DirectoryScan.Hint}" Style="{StaticResource HintLabel}" />
-
-                        <!-- Toggles -->
-                        <CheckBox Content="{loc:T Settings.Autostart}" IsChecked="{Binding Autostart}"
-                                  Margin="0,2,0,0" />
-                        <TextBlock Text="{loc:T Settings.Autostart.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                        <!-- Card: system integration -->
+                        <Border Style="{StaticResource SettingsCard}" Margin="0">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x2699;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.System}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <CheckBox Content="{loc:T Settings.Autostart}" IsChecked="{Binding Autostart}" Margin="0" />
+                                        <TextBlock Text="{loc:T Settings.Autostart.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </TabItem>
 
@@ -562,86 +674,140 @@
                 <TabItem Header="{loc:T Settings.Tab.Appearance}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
-                        <!-- Theme -->
-                        <TextBlock Text="{loc:T Settings.Theme}" Style="{StaticResource SectionLabel}" />
-                        <TextBlock Text="{loc:T Settings.Theme.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,6" />
-                        <ComboBox ItemsSource="{Binding ThemeOptions}"
-                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedTheme}"
-                                  FontSize="12" Margin="0,0,0,12">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <!-- Card: theme -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F3A8;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Theme}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <ComboBox ItemsSource="{Binding ThemeOptions}"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedTheme}"
+                                                  FontSize="12">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Text="{loc:T Settings.Theme.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Compact tiles: reduced height, no git line -->
-                        <CheckBox Content="{loc:T Settings.CompactTiles}" IsChecked="{Binding CompactMode}"
-                                  Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.CompactTiles.Hint}" Style="{StaticResource HintLabel}" />
+                        <!-- Card: window (opacity, height) -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F4D0;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.Window}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.Opacity}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock Text="{Binding Opacity, StringFormat={}{0:P0}}" HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="0.3" Maximum="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                                    Value="{Binding Opacity}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.Opacity.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.WindowHeight}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding WindowHeight}" /><Run Text=" px" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="200" Maximum="800" TickFrequency="10" IsSnapToTickEnabled="True"
+                                                    Value="{Binding WindowHeight}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.WindowHeight.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Opacity -->
-                        <Grid Margin="0,2,0,2">
-                            <TextBlock Text="{loc:T Settings.Opacity}" Style="{StaticResource SectionLabel}" />
-                            <TextBlock Text="{Binding Opacity, StringFormat={}{0:P0}}" HorizontalAlignment="Right"
-                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
-                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                    Minimum="0.3" Maximum="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                                    Value="{Binding Opacity}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.Opacity.Hint}" Style="{StaticResource HintLabel}" />
+                        <!-- Card: tiles (compact mode, max entries for other windows) -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F9F1;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.Tiles}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <CheckBox Content="{loc:T Settings.CompactTiles}" IsChecked="{Binding CompactMode}" Margin="0" />
+                                        <TextBlock Text="{loc:T Settings.CompactTiles.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.MaxOtherEntries}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock Text="{Binding MaxOtherWindowEntries}" HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding MaxOtherWindowEntries}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.MaxOtherEntries.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Window height -->
-                        <Grid Margin="0,2,0,2">
-                            <TextBlock Text="{loc:T Settings.WindowHeight}" Style="{StaticResource SectionLabel}" />
-                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
-                                <Run Text="{Binding WindowHeight}" /><Run Text=" px" />
-                            </TextBlock>
-                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                    Minimum="200" Maximum="800" TickFrequency="10" IsSnapToTickEnabled="True"
-                                    Value="{Binding WindowHeight}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.WindowHeight.Hint}" Style="{StaticResource HintLabel}" />
-
-                        <!-- Max entries for other windows -->
-                        <Grid Margin="0,2,0,2">
-                            <TextBlock Text="{loc:T Settings.MaxOtherEntries}" Style="{StaticResource SectionLabel}" />
-                            <TextBlock Text="{Binding MaxOtherWindowEntries}" HorizontalAlignment="Right"
-                                       Foreground="{DynamicResource TextSecondary}" FontSize="12" />
-                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                    Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
-                                    Value="{Binding MaxOtherWindowEntries}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.MaxOtherEntries.Hint}" Style="{StaticResource HintLabel}" />
-
-                        <!-- Relevant only in the elongated mode: gaps of the bottom bar. The width adapts
+                        <!-- Card: only relevant in the elongated mode – gaps of the bottom bar. The width adapts
                              automatically to the monitor width (minus side gap / token monitor). -->
-                        <StackPanel Visibility="{Binding TaskbarMode, Converter={StaticResource BoolToVis}}">
-                            <Border Height="1" Margin="0,6,0,10" Background="{DynamicResource CardBorder}" />
-                            <TextBlock Text="{loc:T Settings.ElongatedBar}" Style="{StaticResource SectionLabel}" />
-
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Text="{loc:T Settings.BottomGap}" Style="{StaticResource SectionLabel}" />
-                                <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
-                                    <Run Text="{Binding TaskbarBottomGap}" /><Run Text=" px" />
-                                </TextBlock>
-                                <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                        Minimum="0" Maximum="120" TickFrequency="2" IsSnapToTickEnabled="True"
-                                        Value="{Binding TaskbarBottomGap}" />
-                            </Grid>
-                            <TextBlock Text="{loc:T Settings.BottomGap.Hint}" Style="{StaticResource HintLabel}" />
-
-                            <Grid Margin="0,2,0,2">
-                                <TextBlock Text="{loc:T Settings.SideGap}" Style="{StaticResource SectionLabel}" />
-                                <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
-                                    <Run Text="{Binding TaskbarSideGap}" /><Run Text=" px" />
-                                </TextBlock>
-                                <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
-                                        Minimum="0" Maximum="400" TickFrequency="4" IsSnapToTickEnabled="True"
-                                        Value="{Binding TaskbarSideGap}" />
-                            </Grid>
-                            <TextBlock Text="{loc:T Settings.SideGap.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,0" />
-                        </StackPanel>
+                        <Border Style="{StaticResource SettingsCard}"
+                                Visibility="{Binding TaskbarMode, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F4CF;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.ElongatedBar}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.BottomGap}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding TaskbarBottomGap}" /><Run Text=" px" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="0" Maximum="120" TickFrequency="2" IsSnapToTickEnabled="True"
+                                                    Value="{Binding TaskbarBottomGap}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.BottomGap.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.SideGap}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding TaskbarSideGap}" /><Run Text=" px" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="0" Maximum="400" TickFrequency="4" IsSnapToTickEnabled="True"
+                                                    Value="{Binding TaskbarSideGap}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.SideGap.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </TabItem>
 
@@ -649,127 +815,193 @@
                 <TabItem Header="{loc:T Settings.Tab.Behavior}" Style="{StaticResource SettingsTab}">
                     <StackPanel>
 
-                        <!-- Elongated bar at the bottom edge (alternative layout). The side options
+                        <!-- Card: layout – elongated bar at the bottom edge (alternative layout). The side options
                              (hide/start side/reveal) only take effect in the vertical mode. -->
-                        <CheckBox Content="{loc:T Settings.TaskbarMode}" IsChecked="{Binding TaskbarMode}"
-                                  Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.TaskbarMode.Hint}" Style="{StaticResource HintLabel}" />
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x1F5A5;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.Layout}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <CheckBox Content="{loc:T Settings.TaskbarMode}" IsChecked="{Binding TaskbarMode}" Margin="0" />
+                                        <TextBlock Text="{loc:T Settings.TaskbarMode.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Side options only useful in vertical mode -> gray out in taskbar mode. -->
+                        <!-- Everything below is grayed out in taskbar mode (unchanged behavior). -->
                         <StackPanel IsEnabled="{Binding IsVerticalMode}">
-                        <CheckBox Content="{loc:T Settings.Topmost}" IsChecked="{Binding Topmost}" Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.Topmost.Hint}" Style="{StaticResource HintLabel}" />
-                        <CheckBox Content="{loc:T Settings.AutoHide}" IsChecked="{Binding AutoHide}" Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.AutoHide.Hint}" Style="{StaticResource HintLabel}" />
 
-                        <!-- Side for hiding and start position -->
-                        <Grid Margin="0,0,0,2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="{loc:T Settings.HideSide}" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextPrimary}" FontSize="12" />
-                            <ComboBox Grid.Column="1" Width="90" ItemsSource="{Binding HideSideOptions}"
-                                      SelectedValuePath="Value"
-                                      SelectedValue="{Binding SelectedHideSide}" FontSize="12">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Label}" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.HideSide.Hint}" Style="{StaticResource HintLabel}" />
+                            <!-- Card: upright widget – topmost, hiding at the edge, reveal gesture -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsCardHead}">
+                                        <DockPanel>
+                                            <TextBlock Text="&#x1F4CC;" Style="{StaticResource SettingsCardIcon}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{loc:T Settings.Group.UprightOnly}"
+                                                       Style="{StaticResource SettingsCardTag}" />
+                                            <TextBlock Text="{loc:T Settings.Group.UprightWidget}" Style="{StaticResource SettingsCardTitle}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <StackPanel Style="{StaticResource SettingsCardBody}">
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <CheckBox Content="{loc:T Settings.Topmost}" IsChecked="{Binding Topmost}" Margin="0" />
+                                            <TextBlock Text="{loc:T Settings.Topmost.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Border Style="{StaticResource SettingsRowDivider}" />
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <CheckBox Content="{loc:T Settings.AutoHide}" IsChecked="{Binding AutoHide}" Margin="0" />
+                                            <TextBlock Text="{loc:T Settings.AutoHide.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Border Style="{StaticResource SettingsRowDivider}" />
 
-                        <CheckBox Content="{loc:T Settings.RevealOnClick}"
-                                  IsChecked="{Binding RevealOnCtrlClick}" Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.RevealOnClick.Hint}" Style="{StaticResource HintLabel}" />
+                                        <!-- Side for hiding and start position -->
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{loc:T Settings.HideSide}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextPrimary}" FontSize="12" />
+                                                <ComboBox Grid.Column="1" Width="90" ItemsSource="{Binding HideSideOptions}"
+                                                          SelectedValuePath="Value"
+                                                          SelectedValue="{Binding SelectedHideSide}" FontSize="12">
+                                                    <ComboBox.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Label}" />
+                                                        </DataTemplate>
+                                                    </ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                            </Grid>
+                                            <TextBlock Text="{loc:T Settings.HideSide.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Border Style="{StaticResource SettingsRowDivider}" />
 
-                        <!-- Set the reveal combination (modifier + mouse button) via capture -->
-                        <Grid Margin="0,0,0,8" IsEnabled="{Binding RevealOnCtrlClick}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <CheckBox Content="{loc:T Settings.RevealOnClick}"
+                                                      IsChecked="{Binding RevealOnCtrlClick}" Margin="0" />
+                                            <TextBlock Text="{loc:T Settings.RevealOnClick.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
 
-                            <!-- Current combination (outside capture mode) -->
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       TextTrimming="CharacterEllipsis"
-                                       Text="{Binding RevealGestureText}"
-                                       Visibility="{Binding IsCapturingGesture, Converter={StaticResource InvBoolToVis}}" />
+                                            <!-- Set the reveal combination (modifier + mouse button) via capture -->
+                                            <Grid Margin="0,6,0,0" IsEnabled="{Binding RevealOnCtrlClick}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
 
-                            <!-- Capture hint -->
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
-                                       Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
-                                       TextWrapping="Wrap"
-                                       Text="{loc:T Settings.CaptureHint.Gesture}"
-                                       Visibility="{Binding IsCapturingGesture, Converter={StaticResource BoolToVis}}" />
+                                                <!-- Current combination (outside capture mode) -->
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Text="{Binding RevealGestureText}"
+                                                           Visibility="{Binding IsCapturingGesture, Converter={StaticResource InvBoolToVis}}" />
 
-                            <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureGestureCommand}"
-                                    Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
-                                    Background="{DynamicResource ControlBackground}"
-                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
-                        </Grid>
+                                                <!-- Capture hint -->
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
+                                                           TextWrapping="Wrap"
+                                                           Text="{loc:T Settings.CaptureHint.Gesture}"
+                                                           Visibility="{Binding IsCapturingGesture, Converter={StaticResource BoolToVis}}" />
 
-                        <!-- Click-through: hold a combination to let clicks pass to the window behind -->
-                        <Border Height="1" Margin="0,8,0,8" Background="{DynamicResource CardBorder}" />
-                        <CheckBox Content="{loc:T Settings.ClickThrough}"
-                                  IsChecked="{Binding ClickThroughEnabled}"
-                                  Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.ClickThrough.Hint}" Style="{StaticResource HintLabel}" Margin="0,0,0,0" />
-                        <Grid Margin="0,6,0,0" IsEnabled="{Binding ClickThroughEnabled}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
-                                       Foreground="{DynamicResource TextPrimary}"
-                                       TextTrimming="CharacterEllipsis"
-                                       Text="{Binding ClickThroughText}"
-                                       Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource InvBoolToVis}}" />
-                            <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
-                                       Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
-                                       TextWrapping="Wrap"
-                                       Text="{loc:T Settings.CaptureHint.ClickThrough}"
-                                       Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource BoolToVis}}" />
-                            <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureClickThroughCommand}"
-                                    Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
-                                    Background="{DynamicResource ControlBackground}"
-                                    Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
-                        </Grid>
+                                                <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureGestureCommand}"
+                                                        Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
+                                                        Background="{DynamicResource ControlBackground}"
+                                                        Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
 
-                        <!-- Stacking over an external monitor widget (e.g. Token Monitor); only visible when the
-                             configured process is running – otherwise the option would have no effect. -->
-                        <StackPanel Visibility="{Binding IsTokenMonitorRunning, Converter={StaticResource BoolToVis}}">
-                        <CheckBox Content="{loc:T Settings.StackOverMonitor}"
-                                  IsChecked="{Binding TokenMonitorStackingEnabled}"
-                                  Margin="0,0,0,2" />
-                        <TextBlock Text="{loc:T Settings.StackOverMonitor.Hint}" Style="{StaticResource HintLabel}" />
+                            <!-- Card: click-through – hold a combination to let clicks pass to the window behind -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsCardHead}">
+                                        <DockPanel>
+                                            <TextBlock Text="&#x1F446;" Style="{StaticResource SettingsCardIcon}" />
+                                            <TextBlock Text="{loc:T Settings.Group.ClickThrough}" Style="{StaticResource SettingsCardTitle}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <StackPanel Style="{StaticResource SettingsCardBody}">
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <CheckBox Content="{loc:T Settings.ClickThrough}"
+                                                      IsChecked="{Binding ClickThroughEnabled}" Margin="0" />
+                                            <TextBlock Text="{loc:T Settings.ClickThrough.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                            <Grid Margin="0,6,0,0" IsEnabled="{Binding ClickThroughEnabled}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Text="{Binding ClickThroughText}"
+                                                           Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource InvBoolToVis}}" />
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
+                                                           TextWrapping="Wrap"
+                                                           Text="{loc:T Settings.CaptureHint.ClickThrough}"
+                                                           Visibility="{Binding IsCapturingClickThrough, Converter={StaticResource BoolToVis}}" />
+                                                <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureClickThroughCommand}"
+                                                        Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
+                                                        Background="{DynamicResource ControlBackground}"
+                                                        Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
 
-                        <Grid Margin="0,0,0,2" IsEnabled="{Binding TokenMonitorStackingEnabled}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                            <!-- Card: stacking over an external monitor widget (e.g. Token Monitor); only visible when the
+                                 configured process is running – otherwise the option would have no effect. -->
+                            <Border Style="{StaticResource SettingsCard}"
+                                    Visibility="{Binding IsTokenMonitorRunning, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsCardHead}">
+                                        <DockPanel>
+                                            <TextBlock Text="&#x1F9E9;" Style="{StaticResource SettingsCardIcon}" />
+                                            <TextBlock Text="{loc:T Settings.Group.MonitorWidget}" Style="{StaticResource SettingsCardTitle}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <StackPanel Style="{StaticResource SettingsCardBody}">
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <CheckBox Content="{loc:T Settings.StackOverMonitor}"
+                                                      IsChecked="{Binding TokenMonitorStackingEnabled}" Margin="0" />
+                                            <TextBlock Text="{loc:T Settings.StackOverMonitor.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                        <Border Style="{StaticResource SettingsRowDivider}" />
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <Grid IsEnabled="{Binding TokenMonitorStackingEnabled}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{loc:T Settings.Process}" VerticalAlignment="Center"
-                                       Margin="0,0,8,4" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
-                            <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4"
-                                     Text="{Binding TokenMonitorProcessName, UpdateSourceTrigger=LostFocus}" />
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="{loc:T Settings.Process}" VerticalAlignment="Center"
+                                                           Margin="0,0,8,4" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+                                                <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,4"
+                                                         Text="{Binding TokenMonitorProcessName, UpdateSourceTrigger=LostFocus}" />
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{loc:T Settings.WindowTitleLabel}" VerticalAlignment="Center"
-                                       Margin="0,0,8,0" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
-                            <TextBox Grid.Row="1" Grid.Column="1"
-                                     Text="{Binding TokenMonitorWindowTitle, UpdateSourceTrigger=LostFocus}" />
-                        </Grid>
-                        <TextBlock Text="{loc:T Settings.MonitorFields.Hint}" Style="{StaticResource HintLabel}" Margin="0,6,0,0" />
-                        </StackPanel>
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="{loc:T Settings.WindowTitleLabel}" VerticalAlignment="Center"
+                                                           Margin="0,0,8,0" FontSize="12" Foreground="{DynamicResource TextPrimary}" />
+                                                <TextBox Grid.Row="1" Grid.Column="1"
+                                                         Text="{Binding TokenMonitorWindowTitle, UpdateSourceTrigger=LostFocus}" />
+                                            </Grid>
+                                            <TextBlock Text="{loc:T Settings.MonitorFields.Hint}" Style="{StaticResource HintLabel}" Margin="0,6,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </StackPanel>
                 </TabItem>

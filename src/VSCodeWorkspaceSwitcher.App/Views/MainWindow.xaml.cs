@@ -44,6 +44,7 @@ public partial class MainWindow : Window, ISwitcherWindow
     // State for drag-to-sort (starts on the grip symbol).
     private Point _dragStartPoint;
     private WorkspaceItemViewModel? _dragItem;
+    private WorkspaceGroupViewModel? _dragGroup;
     private bool _isDragging;
 
     /// <summary>Gap between this window and the token monitor window when stacking.</summary>
@@ -585,10 +586,24 @@ public partial class MainWindow : Window, ISwitcherWindow
         e.Handled = true;
     }
 
-    /// <summary>Starts dragging once the mouse has moved far enough.</summary>
+    /// <summary>Remembers the group to drag; prevents the grip click from toggling the section.</summary>
+    private void OnGroupGripMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (GroupFrom(sender) is not { IsUngrouped: false } group)
+        {
+            return;
+        }
+
+        _dragGroup = group;
+        _dragStartPoint = e.GetPosition(null);
+    }
+
+    /// <summary>Starts dragging (tile or group) once the mouse has moved far enough.</summary>
     private void OnListPreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragItem is null || _isDragging || e.LeftButton != MouseButtonState.Pressed)
+        object? payload = (object?)_dragItem ?? _dragGroup;
+        if (payload is null || _isDragging || e.LeftButton != MouseButtonState.Pressed)
         {
             return;
         }
@@ -601,17 +616,35 @@ public partial class MainWindow : Window, ISwitcherWindow
         }
 
         _isDragging = true;
-        DragDrop.DoDragDrop(WorkspaceList, _dragItem, DragDropEffects.Move);
+        DragDrop.DoDragDrop(WorkspaceList, payload, DragDropEffects.Move);
         _isDragging = false;
         _dragItem = null;
+        _dragGroup = null;
     }
 
     /// <summary>Discards a started but not dragged grip click.</summary>
-    private void OnListPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) => _dragItem = null;
+    private void OnListPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _dragItem = null;
+        _dragGroup = null;
+    }
 
-    /// <summary>Lets the dragged item be sorted in at the position of the target item.</summary>
+    /// <summary>
+    /// Sorts the dragged item in at the position of the target item, or – when a group is dragged – moves the
+    /// group onto the section it was dropped on (header or any of its tiles).
+    /// </summary>
     private void OnListDrop(object sender, DragEventArgs e)
     {
+        if (_dragGroup is not null)
+        {
+            if (GroupFrom(e.OriginalSource) is { IsUngrouped: false } targetGroup && targetGroup != _dragGroup)
+            {
+                _viewModel.MoveGroup(_dragGroup, targetGroup);
+            }
+
+            return;
+        }
+
         if (_dragItem is null || ItemFrom(e.OriginalSource) is not WorkspaceItemViewModel target || target == _dragItem)
         {
             return;
@@ -673,10 +706,18 @@ public partial class MainWindow : Window, ISwitcherWindow
 
     /// <summary>
     /// Rebuilds the group submenu fresh on open: one entry per existing group (checked for the current
-    /// assignment), below it „Neue Gruppe…" and – if assigned – „Aus Gruppe entfernen".
+    /// assignment), below it „Neue Gruppe…", – if assigned – „Aus Gruppe entfernen" and a „Gruppe auflösen"
+    /// submenu listing all groups (reachable even for groups without visible header, e.g. empty ones).
     /// </summary>
     private void OnGroupSubmenuOpened(object sender, RoutedEventArgs e)
     {
+        // SubmenuOpened bubbles: opening the nested „Gruppe auflösen" submenu must not rebuild (and thereby
+        // close) this menu.
+        if (!ReferenceEquals(e.OriginalSource, sender))
+        {
+            return;
+        }
+
         if (sender is not MenuItem menu || ItemFrom(menu) is not WorkspaceItemViewModel item)
         {
             return;
@@ -718,6 +759,27 @@ public partial class MainWindow : Window, ISwitcherWindow
             remove.Click += (_, _) => _viewModel.RemoveFromGroup(item);
             menu.Items.Add(remove);
         }
+
+        if (_viewModel.Groups.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(BuildDissolveSubmenu());
+        }
+    }
+
+    /// <summary>Builds the „Gruppe auflösen" submenu with one entry per existing group.</summary>
+    private MenuItem BuildDissolveSubmenu()
+    {
+        var dissolve = new MenuItem { Header = Loc.T("Ctx.Group.Dissolve") };
+        foreach (WorkspaceGroupViewModel group in _viewModel.Groups)
+        {
+            WorkspaceGroupViewModel captured = group;
+            var entry = new MenuItem { Header = group.DisplayName };
+            entry.Click += (_, _) => _viewModel.DeleteGroup(captured);
+            dissolve.Items.Add(entry);
+        }
+
+        return dissolve;
     }
 
     /// <summary>Renames the group from the context menu of the group header.</summary>

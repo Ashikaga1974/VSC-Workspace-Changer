@@ -492,24 +492,34 @@
                                                                     </Border.ContextMenu>
                                                                     <Grid>
                                                                         <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="Auto" />
                                                                             <ColumnDefinition Width="18" />
                                                                             <ColumnDefinition Width="*" />
                                                                             <ColumnDefinition Width="Auto" />
                                                                             <ColumnDefinition Width="Auto" />
                                                                         </Grid.ColumnDefinitions>
-                                                                        <TextBlock x:Name="GroupChevron" Grid.Column="0" Text="&#x25B8;"
+                                                                        <!-- Grip for dragging the section (sorting groups); the preview handler
+                                                                             marks the click handled so the header does not toggle. -->
+                                                                        <TextBlock Grid.Column="0" Text="&#x22EE;&#x22EE;"
+                                                                                   Foreground="{DynamicResource TextSecondary}" FontSize="12"
+                                                                                   Margin="0,0,6,0" VerticalAlignment="Center" Cursor="SizeNS"
+                                                                                   Background="Transparent"
+                                                                                   ToolTip="{loc:T Main.Tooltip.DragToSort}"
+                                                                                   Visibility="{Binding Name.IsUngrouped, Converter={StaticResource InvBoolToVis}}"
+                                                                                   PreviewMouseLeftButtonDown="OnGroupGripMouseDown" />
+                                                                        <TextBlock x:Name="GroupChevron" Grid.Column="1" Text="&#x25B8;"
                                                                                    FontSize="10" VerticalAlignment="Center"
                                                                                    Foreground="{DynamicResource TextSecondary}" />
-                                                                        <TextBlock Grid.Column="1" Text="{Binding Name.DisplayName}"
+                                                                        <TextBlock Grid.Column="2" Text="{Binding Name.DisplayName}"
                                                                                    FontSize="11" FontWeight="SemiBold"
                                                                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                                                    Foreground="{DynamicResource TextPrimary}" />
                                                                         <!-- „running" dot: visible as soon as a workspace of the group is open -->
-                                                                        <Ellipse Grid.Column="2" Width="8" Height="8" Margin="4,0,0,0"
+                                                                        <Ellipse Grid.Column="3" Width="8" Height="8" Margin="4,0,0,0"
                                                                                  VerticalAlignment="Center"
                                                                                  Fill="{DynamicResource RunningIndicator}"
                                                                                  Visibility="{Binding Name.HasRunning, Converter={StaticResource BoolToVis}}" />
-                                                                        <TextBlock Grid.Column="3" Text="{Binding ItemCount}"
+                                                                        <TextBlock Grid.Column="4" Text="{Binding ItemCount}"
                                                                                    FontSize="10" VerticalAlignment="Center" Margin="6,0,2,0"
                                                                                    Foreground="{DynamicResource TextSecondary}" />
                                                                     </Grid>
