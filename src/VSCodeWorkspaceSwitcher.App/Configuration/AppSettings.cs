@@ -118,6 +118,12 @@ public sealed class AppSettings
     public HideSide HideSide { get; set; } = HideSide.Right;
 
     /// <summary>
+    /// Device name of the monitor the widget is placed on (e.g. <c>\\.\DISPLAY2</c>). Null means the primary
+    /// monitor; a monitor that is no longer connected also falls back to the primary one.
+    /// </summary>
+    public string? DisplayMonitor { get; set; }
+
+    /// <summary>
     /// Whether, while hidden, a system-wide mouse click with the configured modifiers
     /// (<see cref="RevealModifiers"/>, <see cref="RevealMouseButton"/>) reveals the widget at the mouse
     /// position. The intercepted click is not passed through to the application underneath.
@@ -207,6 +213,7 @@ public sealed class AppSettings
         Topmost = defaults.Topmost;
         AutoHide = defaults.AutoHide;
         HideSide = defaults.HideSide;
+        DisplayMonitor = defaults.DisplayMonitor;
         RevealOnCtrlClick = defaults.RevealOnCtrlClick;
         RevealModifiers = defaults.RevealModifiers;
         RevealMouseButton = defaults.RevealMouseButton;

@@ -114,6 +114,8 @@
     "Settings.SideGap.Hint": "Abstand der länglichen Leiste zum linken und rechten Rand.",
     "Settings.TaskbarMode": "Längliche Leiste am unteren Rand",
     "Settings.TaskbarMode.Hint": "Zeigt statt des hochkanten Widgets eine längliche Leiste rechtsbündig über der Taskleiste.",
+    "Settings.DisplayMonitor": "Monitor",
+    "Settings.DisplayMonitor.Hint": "Bildschirm, auf dem das Widget sitzt. Wird es auf einen anderen Bildschirm gezogen, gilt das bis zum Neustart.",
     "Settings.Topmost": "Immer im Vordergrund",
     "Settings.Topmost.Hint": "Hält das Fenster über allen anderen Fenstern.",
     "Settings.AutoHide": "Am Rand ausblenden",
@@ -151,6 +153,9 @@
 
     "Side.Right": "Rechts",
     "Side.Left": "Links",
+
+    "Monitor.Primary": "Hauptmonitor",
+    "Monitor.Format": "Monitor {0} ({1}×{2})",
 
     "About.Title": "Info",
     "About.Version": "Version",

@@ -16,6 +16,7 @@ namespace VSCodeWorkspaceSwitcher.App;
 /// <param name="SetTopmost">Sets „always on top" (may dissolve AutoHide).</param>
 /// <param name="SetAutoHide">Sets „hide at edge" (may dissolve Topmost).</param>
 /// <param name="SetHideSide">Sets the hide/start side (right or left).</param>
+/// <param name="SetDisplayMonitor">Sets the monitor the widget is placed on (device name, null = primary).</param>
 /// <param name="SetTaskbarMode">Switches between vertical and elongated display mode (swaps the window).</param>
 /// <param name="SetRevealOnCtrlClick">Sets reveal by modifier+click (installs/removes the mouse hook).</param>
 /// <param name="SetRevealGesture">Stores the keyboard/mouse combination for revealing.</param>
@@ -36,6 +37,7 @@ public sealed record SettingsActions(
     Action<bool> SetTopmost,
     Action<bool> SetAutoHide,
     Action<HideSide> SetHideSide,
+    Action<string?> SetDisplayMonitor,
     Action<bool> SetTaskbarMode,
     Action<bool> SetRevealOnCtrlClick,
     Action<RevealModifierKeys, RevealMouseButton> SetRevealGesture,

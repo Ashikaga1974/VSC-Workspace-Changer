@@ -139,26 +139,10 @@ public partial class TaskbarWindow : Window, ISwitcherWindow
     }
 
     /// <summary>
-    /// Returns the work area (without the taskbar) of the monitor the window is on, in device-independent
-    /// pixels. Falls back to the primary monitor when the window handle is missing.
+    /// Returns the work area (without the taskbar) of the configured monitor (setting, fallback primary), in
+    /// device-independent pixels.
     /// </summary>
-    private Rect GetWorkArea()
-    {
-        nint handle = new WindowInteropHelper(this).Handle;
-        if (handle == 0)
-        {
-            return SystemParameters.WorkArea;
-        }
-
-        System.Drawing.Rectangle wa = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
-        DpiScale dpi = VisualTreeHelper.GetDpi(this);
-
-        return new Rect(
-            wa.Left / dpi.DpiScaleX,
-            wa.Top / dpi.DpiScaleY,
-            wa.Width / dpi.DpiScaleX,
-            wa.Height / dpi.DpiScaleY);
-    }
+    private Rect GetWorkArea() => HomeMonitor.GetWorkArea(this, _settings.DisplayMonitor);
 
     // The X only hides the window to the tray; real exit goes through the tray menu.
     private void OnClose(object sender, RoutedEventArgs e) => Hide();

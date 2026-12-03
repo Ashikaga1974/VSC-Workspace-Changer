@@ -114,6 +114,8 @@
     "Settings.SideGap.Hint": "Gap between the elongated bar and the left and right edges.",
     "Settings.TaskbarMode": "Elongated bar at the bottom edge",
     "Settings.TaskbarMode.Hint": "Shows an elongated bar right-aligned above the taskbar instead of the upright widget.",
+    "Settings.DisplayMonitor": "Monitor",
+    "Settings.DisplayMonitor.Hint": "Screen the widget is placed on. Dragging it to another screen applies until restart.",
     "Settings.Topmost": "Always on top",
     "Settings.Topmost.Hint": "Keeps the window above all other windows.",
     "Settings.AutoHide": "Hide at the edge",
@@ -151,6 +153,9 @@
 
     "Side.Right": "Right",
     "Side.Left": "Left",
+
+    "Monitor.Primary": "Primary monitor",
+    "Monitor.Format": "Monitor {0} ({1}×{2})",
 
     "About.Title": "About",
     "About.Version": "Version",

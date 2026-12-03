@@ -14,6 +14,7 @@ using System.Windows.Threading;
 using VSCodeWorkspaceSwitcher.App.Configuration;
 using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.ViewModels;
+using VSCodeWorkspaceSwitcher.Core.Display;
 
 namespace VSCodeWorkspaceSwitcher.App;
 
@@ -102,6 +103,15 @@ public partial class MainWindow : Window, ISwitcherWindow
     /// <summary>Left position where the window sits in the revealed state.</summary>
     private double _shownLeft;
 
+    /// <summary>
+    /// Device name of the monitor the window belongs to (null = primary). Starts with the setting, follows a
+    /// manual drag for the running session.
+    /// </summary>
+    private string? _homeDeviceName;
+
+    /// <summary>While the user drags the window, no clipping takes place (it may cross monitors freely).</summary>
+    private bool _isDraggingWindow;
+
     /// <summary>Time since the cursor left the revealed window (for the delay).</summary>
     private DateTime? _leftWindowAt;
 
@@ -125,12 +135,15 @@ public partial class MainWindow : Window, ISwitcherWindow
         DataContext = viewModel;
 
         _ownWidth = Width;
+        _homeDeviceName = settings.DisplayMonitor;
         Topmost = settings.Topmost;
         Opacity = Math.Clamp(settings.Opacity, 0.3, 1.0);
 
         Loaded += OnLoaded;
         Closing += OnClosing;
         SizeChanged += OnSizeChanged;
+        SizeChanged += (_, _) => UpdateEdgeClip();
+        LocationChanged += (_, _) => UpdateEdgeClip();
         ContentRendered += OnContentRendered;
 
         // React to work area changes (taskbar show/hide, resolution).
@@ -301,25 +314,54 @@ public partial class MainWindow : Window, ISwitcherWindow
     }
 
     /// <summary>
-    /// Returns the work area (without the taskbar) of the monitor the window is on, in device-independent
-    /// pixels. Falls back to the primary monitor when the window handle is missing.
+    /// Returns the work area (without the taskbar) of the home monitor, in device-independent pixels.
+    /// Deliberately not the monitor the window currently lies on: hidden at an inner monitor edge, most of the
+    /// window sits on the neighboring monitor, which would otherwise pull it over there.
     /// </summary>
-    private Rect GetWorkArea()
+    private Rect GetWorkArea() => HomeMonitor.GetWorkArea(this, _homeDeviceName);
+
+    /// <summary>
+    /// Clips away every part of the window that lies outside the home monitor horizontally. Hidden at an inner
+    /// edge only the peek tab stays visible instead of the whole body showing up on the neighboring monitor.
+    /// The window is transparent (layered), so clipped areas are also click-through.
+    /// </summary>
+    private void UpdateEdgeClip()
     {
-        nint handle = new WindowInteropHelper(this).Handle;
-        if (handle == 0)
+        if (Content is not FrameworkElement root || !IsLoaded)
         {
-            return SystemParameters.WorkArea;
+            return;
         }
 
-        System.Drawing.Rectangle wa = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
-        DpiScale dpi = VisualTreeHelper.GetDpi(this);
+        if (_isDraggingWindow)
+        {
+            root.Clip = null;
+            return;
+        }
 
-        return new Rect(
-            wa.Left / dpi.DpiScaleX,
-            wa.Top / dpi.DpiScaleY,
-            wa.Width / dpi.DpiScaleX,
-            wa.Height / dpi.DpiScaleY);
+        Rect workArea = GetWorkArea();
+        (double offset, double width) = MonitorSelection.ComputeHorizontalClip(
+            Left, ActualWidth, workArea.Left, workArea.Right);
+
+        if (width >= ActualWidth - 0.5)
+        {
+            root.Clip = null;
+            return;
+        }
+
+        // Clip in root-local coordinates; the root may be offset inside the window by a margin.
+        double rootOffset = root.TranslatePoint(new Point(0, 0), this).X;
+        root.Clip = new RectangleGeometry(new Rect(offset - rootOffset, 0, width, root.ActualHeight));
+    }
+
+    /// <summary>
+    /// Applies a changed monitor setting: adopts it as the new home monitor and places the window there
+    /// (same path as a side change).
+    /// </summary>
+    public void ApplyDisplayMonitor()
+    {
+        _homeDeviceName = _settings.DisplayMonitor;
+        ApplyHideSide();
+        UpdateEdgeClip();
     }
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
@@ -390,7 +432,21 @@ public partial class MainWindow : Window, ISwitcherWindow
             return;
         }
 
-        DragMove();
+        _isDraggingWindow = true;
+        UpdateEdgeClip();
+
+        try
+        {
+            DragMove();
+        }
+        finally
+        {
+            _isDraggingWindow = false;
+        }
+
+        // The monitor the window was dropped on becomes its home for this session (the setting stays as is).
+        _homeDeviceName = HomeMonitor.CurrentDeviceName(this) ?? _homeDeviceName;
+        UpdateEdgeClip();
 
         // When stacking, the token monitor determines position and width – moving does nothing then (it snaps
         // back) and the own saved position stays untouched.
@@ -1075,9 +1131,11 @@ public partial class MainWindow : Window, ISwitcherWindow
     /// </summary>
     private bool IsInEdgeTrigger(Point cursor, Rect workArea)
     {
+        // Bounded on both sides: at an inner monitor edge the cursor can move on to the neighboring monitor,
+        // which must not count as touching the edge.
         bool atEdge = HideLeft
-            ? cursor.X <= workArea.Left + EdgeTriggerWidth
-            : cursor.X >= workArea.Right - EdgeTriggerWidth;
+            ? cursor.X >= workArea.Left && cursor.X <= workArea.Left + EdgeTriggerWidth
+            : cursor.X <= workArea.Right && cursor.X >= workArea.Right - EdgeTriggerWidth;
 
         return atEdge && cursor.Y >= Top && cursor.Y <= Top + ActualHeight;
     }
@@ -1516,7 +1574,9 @@ public partial class MainWindow : Window, ISwitcherWindow
 
         // With Side=Left the (right-hand) token monitor is deliberately ignored – no stacking.
         Rect token = Rect.Empty;
-        bool tokenFound = !HideLeft && TryGetTokenMonitorBounds(out token);
+        // A token monitor on another monitor is no stacking target – otherwise it would pull the window away
+        // from its home monitor.
+        bool tokenFound = !HideLeft && TryGetTokenMonitorBounds(out token) && IsOnMonitor(token, workArea);
         bool tokenHidden = tokenFound && IsTokenHidden(token, workArea);
 
         if (tokenFound)
@@ -1695,6 +1755,10 @@ public partial class MainWindow : Window, ISwitcherWindow
         double visibleWidth = Math.Min(token.Right, workArea.Right) - Math.Max(token.Left, workArea.Left);
         return visibleWidth < token.Width * 0.5;
     }
+
+    /// <summary>Whether at least part of the token monitor (e.g. its peek tab) lies on the given work area.</summary>
+    private static bool IsOnMonitor(Rect token, Rect workArea) =>
+        MonitorSelection.ComputeHorizontalClip(token.Left, token.Width, workArea.Left, workArea.Right).Width > 0;
 
     private static string GetWindowTitle(IntPtr handle)
     {

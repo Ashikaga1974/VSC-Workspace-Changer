@@ -86,6 +86,28 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The selectable monitors: „primary monitor" plus every connected monitor. Determined when the dialog
+    /// opens, so a newly connected monitor shows up on the next open.
+    /// </summary>
+    public IReadOnlyList<HomeMonitor.Option> DisplayMonitorOptions { get; } =
+        HomeMonitor.GetOptions(Loc.T("Monitor.Primary"), Loc.T("Monitor.Format"));
+
+    private string _selectedDisplayMonitor = string.Empty;
+
+    /// <summary>Device name of the chosen monitor; empty = primary monitor (stored as null).</summary>
+    public string SelectedDisplayMonitor
+    {
+        get => _selectedDisplayMonitor;
+        set
+        {
+            if (SetProperty(ref _selectedDisplayMonitor, value ?? string.Empty) && !_loading)
+            {
+                _actions.SetDisplayMonitor(string.IsNullOrEmpty(value) ? null : value);
+            }
+        }
+    }
+
     private ThemePreference _selectedTheme;
 
     /// <summary>Chosen color scheme.</summary>
@@ -590,6 +612,7 @@ public sealed class SettingsViewModel : ObservableObject
         Topmost = _settings.Topmost;
         AutoHide = _settings.AutoHide;
         SelectedHideSide = _settings.HideSide;
+        SelectedDisplayMonitor = _settings.DisplayMonitor ?? string.Empty;
         TaskbarMode = _settings.TaskbarMode;
         TaskbarBottomGap = _settings.TaskbarBottomGap;
         TaskbarSideGap = _settings.TaskbarSideGap;

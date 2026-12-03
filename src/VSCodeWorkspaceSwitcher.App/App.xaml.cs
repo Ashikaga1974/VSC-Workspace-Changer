@@ -255,6 +255,30 @@ public partial class App : Application
     }
 
     /// <summary>
+    /// Sets the monitor the widget is placed on (null = primary), saves it and moves the running window there.
+    /// </summary>
+    private void SetDisplayMonitor(string? deviceName)
+    {
+        if (_settings is null || _settingsStore is null)
+        {
+            return;
+        }
+
+        _settings.DisplayMonitor = deviceName;
+        _settingsStore.Save(_settings);
+
+        switch (_window)
+        {
+            case MainWindow mainWindow:
+                mainWindow.ApplyDisplayMonitor();
+                break;
+            case TaskbarWindow taskbarWindow:
+                taskbarWindow.ApplyLayout();
+                break;
+        }
+    }
+
+    /// <summary>
     /// Toggles revealing via system-wide Ctrl+left click, saves and applies it immediately (installs or
     /// removes the global mouse hook in the window).
     /// </summary>
@@ -357,6 +381,7 @@ public partial class App : Application
             SetTopmost: SetWindowTopmost,
             SetAutoHide: SetAutoHide,
             SetHideSide: SetHideSide,
+            SetDisplayMonitor: SetDisplayMonitor,
             SetTaskbarMode: SetTaskbarMode,
             SetRevealOnCtrlClick: SetRevealOnCtrlClick,
             SetRevealGesture: SetRevealGesture,

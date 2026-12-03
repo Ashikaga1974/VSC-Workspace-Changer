@@ -830,6 +830,29 @@
                                         <CheckBox Content="{loc:T Settings.TaskbarMode}" IsChecked="{Binding TaskbarMode}" Margin="0" />
                                         <TextBlock Text="{loc:T Settings.TaskbarMode.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
                                     </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+
+                                    <!-- Monitor the widget is placed on (both display modes) -->
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{loc:T Settings.DisplayMonitor}" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextPrimary}" FontSize="12" />
+                                            <ComboBox Grid.Column="1" Width="170" ItemsSource="{Binding DisplayMonitorOptions}"
+                                                      SelectedValuePath="DeviceName"
+                                                      SelectedValue="{Binding SelectedDisplayMonitor}" FontSize="12">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Label}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.DisplayMonitor.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
