@@ -109,8 +109,6 @@ public partial class MainWindow : Window, ISwitcherWindow
     /// </summary>
     private string? _homeDeviceName;
 
-    /// <summary>While the user drags the window, no clipping takes place (it may cross monitors freely).</summary>
-    private bool _isDraggingWindow;
 
     /// <summary>Time since the cursor left the revealed window (for the delay).</summary>
     private DateTime? _leftWindowAt;
@@ -142,8 +140,14 @@ public partial class MainWindow : Window, ISwitcherWindow
         Loaded += OnLoaded;
         Closing += OnClosing;
         SizeChanged += OnSizeChanged;
-        SizeChanged += (_, _) => UpdateEdgeClip();
-        LocationChanged += (_, _) => UpdateEdgeClip();
+        // A width change (e.g. while hidden) changes the clamping of the window inside the monitor.
+        SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged && !_isSliding)
+            {
+                ApplySlideLeft(SlideLeft);
+            }
+        };
         ContentRendered += OnContentRendered;
 
         // React to work area changes (taskbar show/hide, resolution).
@@ -235,7 +239,7 @@ public partial class MainWindow : Window, ISwitcherWindow
 
         // Deliberately always the default placement on the chosen side – a position moved by the user is
         // intentionally NOT restored across a restart.
-        Left = HomeLeft(workArea, ActualWidth);
+        SlideLeft = HomeLeft(workArea, ActualWidth);
 
         _anchorBottom = workArea.Bottom - BottomMargin;
 
@@ -251,7 +255,7 @@ public partial class MainWindow : Window, ISwitcherWindow
     private void EnsureOnScreen()
     {
         double top = (_anchorBottom ?? SystemParameters.VirtualScreenHeight) - ActualHeight;
-        var widget = new Rect(Left, top, ActualWidth, ActualHeight);
+        var widget = new Rect(SlideLeft, top, ActualWidth, ActualHeight);
         var virtualScreen = new Rect(
             SystemParameters.VirtualScreenLeft,
             SystemParameters.VirtualScreenTop,
@@ -267,7 +271,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         if (!enoughVisible)
         {
             Rect workArea = GetWorkArea();
-            Left = HomeLeft(workArea, ActualWidth);
+            SlideLeft = HomeLeft(workArea, ActualWidth);
             _anchorBottom = workArea.Bottom - BottomMargin;
         }
     }
@@ -321,36 +325,50 @@ public partial class MainWindow : Window, ISwitcherWindow
     private Rect GetWorkArea() => HomeMonitor.GetWorkArea(this, _homeDeviceName);
 
     /// <summary>
-    /// Clips away every part of the window that lies outside the home monitor horizontally. Hidden at an inner
-    /// edge only the peek tab stays visible instead of the whole body showing up on the neighboring monitor.
-    /// The window is transparent (layered), so clipped areas are also click-through.
+    /// Logical left edge of the widget, including any part pushed beyond the monitor edge while hiding. All
+    /// positioning and the slide animation go through this property instead of <see cref="Window.Left"/>.
     /// </summary>
-    private void UpdateEdgeClip()
-    {
-        if (Content is not FrameworkElement root || !IsLoaded)
-        {
-            return;
-        }
+    private static readonly DependencyProperty SlideLeftProperty = DependencyProperty.Register(
+        nameof(SlideLeft), typeof(double), typeof(MainWindow),
+        new PropertyMetadata(double.NaN, (d, e) => ((MainWindow)d).ApplySlideLeft((double)e.NewValue)));
 
-        if (_isDraggingWindow)
+    /// <inheritdoc cref="SlideLeftProperty"/>
+    private double SlideLeft
+    {
+        get => (double)GetValue(SlideLeftProperty);
+        set => SetValue(SlideLeftProperty, value);
+    }
+
+    /// <summary>
+    /// Maps the logical left edge onto the real window: the window itself stays clamped inside the home
+    /// monitor, only the content is shifted by the remainder. The window never reaches onto a neighboring
+    /// monitor – otherwise Windows would move it into that monitor's DPI context (e.g. 150 % laptop next to a
+    /// 125 % main monitor) and the tab would end up in the wrong place. Content shifted beyond the window bounds
+    /// is cut off; the transparent rest of the layered window is click-through.
+    /// </summary>
+    private void ApplySlideLeft(double logicalLeft)
+    {
+        if (double.IsNaN(logicalLeft) || Content is not UIElement root)
         {
-            root.Clip = null;
             return;
         }
 
         Rect workArea = GetWorkArea();
-        (double offset, double width) = MonitorSelection.ComputeHorizontalClip(
-            Left, ActualWidth, workArea.Left, workArea.Right);
+        double windowLeft = Math.Clamp(
+            logicalLeft, workArea.Left, Math.Max(workArea.Left, workArea.Right - ActualWidth));
 
-        if (width >= ActualWidth - 0.5)
+        if (Math.Abs(windowLeft - Left) > 0.01)
         {
-            root.Clip = null;
-            return;
+            Left = windowLeft;
         }
 
-        // Clip in root-local coordinates; the root may be offset inside the window by a margin.
-        double rootOffset = root.TranslatePoint(new Point(0, 0), this).X;
-        root.Clip = new RectangleGeometry(new Rect(offset - rootOffset, 0, width, root.ActualHeight));
+        if (root.RenderTransform is not TranslateTransform shift)
+        {
+            shift = new TranslateTransform();
+            root.RenderTransform = shift;
+        }
+
+        shift.X = logicalLeft - windowLeft;
     }
 
     /// <summary>
@@ -361,7 +379,9 @@ public partial class MainWindow : Window, ISwitcherWindow
     {
         _homeDeviceName = _settings.DisplayMonitor;
         ApplyHideSide();
-        UpdateEdgeClip();
+
+        // The property callback does not fire for an unchanged value -> map onto the new monitor explicitly.
+        ApplySlideLeft(SlideLeft);
     }
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
@@ -432,21 +452,16 @@ public partial class MainWindow : Window, ISwitcherWindow
             return;
         }
 
-        _isDraggingWindow = true;
-        UpdateEdgeClip();
-
-        try
-        {
-            DragMove();
-        }
-        finally
-        {
-            _isDraggingWindow = false;
-        }
+        DragMove();
 
         // The monitor the window was dropped on becomes its home for this session (the setting stays as is).
+        // DragMove moved the real window directly -> take it over as the logical position.
         _homeDeviceName = HomeMonitor.CurrentDeviceName(this) ?? _homeDeviceName;
-        UpdateEdgeClip();
+        BeginAnimation(SlideLeftProperty, null);
+        _isSliding = false;
+        double droppedLeft = Left;
+        SlideLeft = droppedLeft;
+        ApplySlideLeft(droppedLeft);
 
         // When stacking, the token monitor determines position and width – moving does nothing then (it snaps
         // back) and the own saved position stays untouched.
@@ -462,7 +477,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         // The new left edge is also the revealed target position for auto-hide.
         if (!_autoHidden)
         {
-            _shownLeft = Left;
+            _shownLeft = SlideLeft;
         }
 
         SavePosition();
@@ -474,7 +489,7 @@ public partial class MainWindow : Window, ISwitcherWindow
     /// </summary>
     private void SavePosition()
     {
-        _settings.Left = Left;
+        _settings.Left = SlideLeft;
         _settings.Bottom = _anchorBottom;
         _settingsStore.Save(_settings);
     }
@@ -979,7 +994,7 @@ public partial class MainWindow : Window, ISwitcherWindow
 
         if (enabled)
         {
-            _shownLeft = Left;
+            _shownLeft = SlideLeft;
             _leftWindowAt = null;
             _autoHideTimer.Start();
             OnAutoHideTick();
@@ -1006,7 +1021,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         }
 
         // Dissolve a running animation and special states so the replacement placement takes effect cleanly.
-        BeginAnimation(LeftProperty, null);
+        BeginAnimation(SlideLeftProperty, null);
         _isSliding = false;
         _autoHidden = false;
         _leftWindowAt = null;
@@ -1018,8 +1033,8 @@ public partial class MainWindow : Window, ISwitcherWindow
 
         Rect workArea = GetWorkArea();
         Width = _ownWidth;
-        Left = HomeLeft(workArea, ActualWidth);
-        _shownLeft = Left;
+        SlideLeft = HomeLeft(workArea, ActualWidth);
+        _shownLeft = SlideLeft;
         _anchorBottom = workArea.Bottom - BottomMargin;
         ApplyAnchor();
 
@@ -1108,7 +1123,7 @@ public partial class MainWindow : Window, ISwitcherWindow
         // while the window is active (typing in the rename field, open menu). The edge zone must count, since
         // the window jumps away from the edge when revealed – otherwise a flicker loop when the mouse stays on
         // the tab.
-        var windowRect = new Rect(Left, Top, ActualWidth, ActualHeight);
+        var windowRect = new Rect(SlideLeft, Top, ActualWidth, ActualHeight);
         windowRect.Inflate(HideBuffer, HideBuffer);
 
         if (windowRect.Contains(cursor) || IsInEdgeTrigger(cursor, workArea) || IsActive)
@@ -1158,7 +1173,7 @@ public partial class MainWindow : Window, ISwitcherWindow
 
         // Reveal target position: normally the current position, but after a Ctrl+click reveal deliberately
         // the regular home position – otherwise the next hover reveal would open at the old mouse position.
-        _shownLeft = fromCursorReveal ? HomeLeft(workArea, ActualWidth) : Left;
+        _shownLeft = fromCursorReveal ? HomeLeft(workArea, ActualWidth) : SlideLeft;
 
         if (fromCursorReveal)
         {
@@ -1168,9 +1183,9 @@ public partial class MainWindow : Window, ISwitcherWindow
             _anchorBottom = workArea.Bottom - BottomMargin;
             ApplyAnchor();
 
-            BeginAnimation(LeftProperty, null);
+            BeginAnimation(SlideLeftProperty, null);
             _isSliding = false;
-            Left = HiddenEdgeLeft(workArea);
+            SlideLeft = HiddenEdgeLeft(workArea);
 
             UpdateStacking();
         }
@@ -1188,10 +1203,10 @@ public partial class MainWindow : Window, ISwitcherWindow
     /// </summary>
     private void AnimateLeftTo(double target)
     {
-        if (Math.Abs(Left - target) < 0.5)
+        if (Math.Abs(SlideLeft - target) < 0.5)
         {
-            BeginAnimation(LeftProperty, null);
-            Left = target;
+            BeginAnimation(SlideLeftProperty, null);
+            SlideLeft = target;
             _isSliding = false;
             return;
         }
@@ -1215,12 +1230,12 @@ public partial class MainWindow : Window, ISwitcherWindow
 
             // Detach the animation and adopt the target value as a fixed base value so later direct setting of
             // Left takes effect again.
-            BeginAnimation(LeftProperty, null);
-            Left = target;
+            BeginAnimation(SlideLeftProperty, null);
+            SlideLeft = target;
             _isSliding = false;
         };
 
-        BeginAnimation(LeftProperty, animation);
+        BeginAnimation(SlideLeftProperty, animation);
     }
 
     // --- Global modifier+click to reveal (configurable, only in the hidden state) ---
@@ -1534,9 +1549,9 @@ public partial class MainWindow : Window, ISwitcherWindow
         double left = Math.Clamp(cursorX - CursorInset, workArea.Left, Math.Max(workArea.Left, workArea.Right - ActualWidth));
         double top = Math.Clamp(cursorY - CursorInset, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - ActualHeight));
 
-        BeginAnimation(LeftProperty, null);
+        BeginAnimation(SlideLeftProperty, null);
         _isSliding = false;
-        Left = left;
+        SlideLeft = left;
         Top = top;
         _shownLeft = left;
         _anchorBottom = top + ActualHeight;
@@ -1644,7 +1659,7 @@ public partial class MainWindow : Window, ISwitcherWindow
 
             if (!_autoHidden && applyLeft && !_isSliding)
             {
-                Left = _shownLeft;
+                SlideLeft = _shownLeft;
             }
         }
 
@@ -1656,17 +1671,17 @@ public partial class MainWindow : Window, ISwitcherWindow
             if (_autoHidden)
             {
                 double edge = HiddenEdgeLeft(workArea);
-                if (Math.Abs(Left - edge) > 0.5)
+                if (Math.Abs(SlideLeft - edge) > 0.5)
                 {
-                    Left = edge;
+                    SlideLeft = edge;
                 }
             }
-            else if (_stackedToToken && Math.Abs(Left - _shownLeft) > 0.5)
+            else if (_stackedToToken && Math.Abs(SlideLeft - _shownLeft) > 0.5)
             {
                 // As long as the token monitor runs (revealed OR at the tab), pull to the coupled target
                 // position – also right after start, where RestorePosition still set the old saved Left.
                 // _shownLeft is then right-aligned or the token edge.
-                Left = _shownLeft;
+                SlideLeft = _shownLeft;
             }
         }
     }
