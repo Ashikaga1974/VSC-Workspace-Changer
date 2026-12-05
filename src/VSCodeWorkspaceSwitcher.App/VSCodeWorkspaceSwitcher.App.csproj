@@ -33,7 +33,7 @@
     <!-- Exe-Icon (Explorer, Taskleiste, Alt+Tab). Per _Admin\generate-icon.ps1 erzeugt. -->
     <ApplicationIcon>app.ico</ApplicationIcon>
     <!-- Anwendungsversion (SemVer); wird in der Kopfzeile angezeigt. Bei Releases hier hochzählen. -->
-    <Version>0.0.12</Version>
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
 </Project>
