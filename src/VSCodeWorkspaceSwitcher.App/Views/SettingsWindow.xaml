@@ -667,6 +667,22 @@
                                         </Grid>
                                         <TextBlock Text="{loc:T Settings.FetchAllParallelism.Hint}" Style="{StaticResource HintLabel}" />
                                     </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.StartFetchDelay}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding StartFetchDelaySeconds}" /><Run Text=" s" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="{Binding Source={x:Static cfg:GitSyncLimits.StartFetchDelayMinSeconds}, Mode=OneTime}"
+                                                    Maximum="{Binding Source={x:Static cfg:GitSyncLimits.StartFetchDelayMaxSeconds}, Mode=OneTime}"
+                                                    TickFrequency="{Binding Source={x:Static cfg:GitSyncLimits.StartFetchDelayStepSeconds}, Mode=OneTime}"
+                                                    IsSnapToTickEnabled="True"
+                                                    Value="{Binding StartFetchDelaySeconds}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.StartFetchDelay.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </Border>

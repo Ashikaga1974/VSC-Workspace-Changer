@@ -754,6 +754,22 @@ public partial class MainWindow : Window, ISwitcherWindow
         }
     }
 
+    private void OnMenuToggleFetchOnStart(object sender, RoutedEventArgs e) =>
+        WithWorkspaceItem(sender, item => _viewModel.SetFetchOnStart(item, !item.FetchOnStart));
+
+    /// <summary>
+    /// Click on the ⤓ fetch symbol fetches now (a login window is allowed, so a failed start fetch can be fixed with
+    /// one click); handled so the tile's own click (open workspace) does not fire.
+    /// </summary>
+    private void OnFetchSymbolClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (!_isDragging)
+        {
+            WithWorkspaceItem(sender, item => _ = _viewModel.FetchAsync(item));
+        }
+    }
+
     private void OnMenuUnpin(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.UnpinWorkspace);
 
     private void OnMenuRename(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.BeginRename);

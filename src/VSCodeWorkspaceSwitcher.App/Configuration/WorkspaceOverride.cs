@@ -30,4 +30,10 @@ public sealed class WorkspaceOverride
     /// belongs to no group (the „Ohne Gruppe" section).
     /// </summary>
     public string? GroupId { get; set; }
+
+    /// <summary>
+    /// Whether the workspace's repository is fetched once after the app starts (non-interactive, after the start
+    /// delay). Several workspaces of the same repository lead to a single fetch.
+    /// </summary>
+    public bool FetchOnStart { get; set; }
 }

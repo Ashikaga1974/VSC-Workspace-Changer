@@ -102,6 +102,12 @@ public sealed class AppSettings
     public int FetchAllParallelism { get; set; } = 4;
 
     /// <summary>
+    /// Delay after the app start before the workspaces marked „fetch on start" are fetched (seconds) – gives VPN
+    /// and ssh-agent time to come up. Read via <see cref="GitSyncLimits.StartFetchDelay"/>.
+    /// </summary>
+    public int StartFetchDelaySeconds { get; set; } = 60;
+
+    /// <summary>
     /// Whether holding a key combination makes the window click-through (mouse events pass to the window
     /// behind it).
     /// </summary>
@@ -242,6 +248,7 @@ public sealed class AppSettings
         FetchAllTimeoutSeconds = defaults.FetchAllTimeoutSeconds;
         SyncTimeoutMinutes = defaults.SyncTimeoutMinutes;
         FetchAllParallelism = defaults.FetchAllParallelism;
+        StartFetchDelaySeconds = defaults.StartFetchDelaySeconds;
         ClickThroughEnabled = defaults.ClickThroughEnabled;
         ClickThroughModifiers = defaults.ClickThroughModifiers;
         ClickThroughKey = defaults.ClickThroughKey;

@@ -25,9 +25,9 @@ with a click.
 - **Per-workspace overrides**: custom name, sort order, hide
 - **Git fetch & pull** (works with any host – GitHub, GitLab, self-hosted – since it
   only uses the git CLI and your existing credential setup):
-  - Right-click a tile → **Fetch**, or **Pull** (enabled when the tile shows ↓).
-  - Click the **↓ N** on a tile to pull those commits.
-  - The **⤓** button in the footer fetches all non-hidden repositories at once.
+  - Right-click a tile → **Fetch**, or **Pull** (enabled when the tile shows ▼).
+  - Click the **▼ N** on a tile (▲ N = unpushed commits) to pull those commits.
+  - The **⇊** button in the footer fetches all non-hidden repositories at once.
   - Pull is always fast-forward only (`git pull --ff-only --no-rebase`, also when
     `pull.rebase` is configured) and only runs on a clean working tree – untracked
     files count as changes. Diverged branches are reported, never merged or rebased.
@@ -37,13 +37,22 @@ with a click.
     `core.sshCommand`), the app runs ssh in batch mode so it never waits for a hidden
     passphrase prompt. Keys with a passphrase therefore need a running ssh-agent that
     GUI apps can reach; a server's host key must have been confirmed once in a terminal.
-  - There is no background fetch – network access happens only when you click.
+  - **Fetch on start** (right-click a tile → *Fetch on start*): the repository is fetched
+    once after the app starts, after a delay (default 60 s, so VPN and ssh-agent are
+    up), without a login window. A small circular-arrows symbol at the tile's right edge
+    shows the state: dimmed = waiting, spinning = running (also for a manual
+    fetch/pull), plain = fetched, red **!** = failed – the tooltip names time and reason,
+    a click fetches again (a login window may appear). Failed repositories also show as
+    a red counter on the footer **⇊**.
+  - Apart from *fetch on start*, there is no background fetch – network access happens
+    only when you click.
   - **Settings → General → Git**: timeout of a single fetch/pull including a possible
     login (1–15 min, default 5), timeout per repository of *fetch all* (15–300 s,
-    default 60) and how many repositories *fetch all* fetches at once (1–8, default 4).
+    default 60), how many repositories *fetch all* fetches at once (1–8, default 4) and
+    the delay of *fetch on start* (0–300 s, default 60).
 - **Pending-work filter**: when workspaces have uncommitted changes or unpushed
   commits, small chips above the footer show how many (e.g. *2 uncommitted*,
-  *↑ 1 unpushed*). Clicking a chip filters the list to those workspaces; clicking
+  *▲ 1 unpushed*). Clicking a chip filters the list to those workspaces; clicking
   it again shows everything. Upright widget only. "Unpushed" relies on the branch's
   upstream, so a branch that was never pushed is not counted
 - **Quick actions** (right-click → *Open in*): open a terminal in the workspace,

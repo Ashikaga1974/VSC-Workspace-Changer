@@ -406,6 +406,22 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    private int _startFetchDelaySeconds;
+
+    /// <summary>Delay after the app start before the „Beim Start fetchen" workspaces are fetched (seconds; next start).</summary>
+    public int StartFetchDelaySeconds
+    {
+        get => _startFetchDelaySeconds;
+        set
+        {
+            if (SetProperty(ref _startFetchDelaySeconds, value) && !_loading)
+            {
+                _settings.StartFetchDelaySeconds = value;
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
     private bool _revealOnCtrlClick;
 
     /// <summary>Whether a system-wide modifier+click reveals the hidden widget at the mouse position.</summary>
@@ -818,6 +834,7 @@ public sealed class SettingsViewModel : ObservableObject
         FetchAllTimeoutSeconds = (int)GitSyncLimits.FetchAllTimeout(_settings).TotalSeconds;
         SyncTimeoutMinutes = (int)GitSyncLimits.SyncTimeout(_settings).TotalMinutes;
         FetchAllParallelism = GitSyncLimits.FetchAllParallelism(_settings);
+        StartFetchDelaySeconds = (int)GitSyncLimits.StartFetchDelay(_settings).TotalSeconds;
         CompactMode = _settings.CompactMode;
         ClickThroughEnabled = _settings.ClickThroughEnabled;
         ClickThroughText = RevealGesture.DescribeKeyCombo(_settings.ClickThroughModifiers, _settings.ClickThroughKey);

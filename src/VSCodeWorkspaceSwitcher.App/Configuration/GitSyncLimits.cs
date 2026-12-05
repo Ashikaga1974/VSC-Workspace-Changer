@@ -28,6 +28,19 @@ public static class GitSyncLimits
     /// <summary>Upper bound of the parallel git processes of „fetch all".</summary>
     public const int FetchAllParallelismMax = 8;
 
+    /// <summary>Lower bound of the start-fetch delay (seconds); 0 fetches right after the first scan.</summary>
+    public const int StartFetchDelayMinSeconds = 0;
+
+    /// <summary>Upper bound of the start-fetch delay (seconds).</summary>
+    public const int StartFetchDelayMaxSeconds = 300;
+
+    /// <summary>Slider step of the start-fetch delay (seconds).</summary>
+    public const int StartFetchDelayStepSeconds = 15;
+
+    /// <summary>Effective delay after the app start before the „fetch on start" workspaces are fetched.</summary>
+    public static TimeSpan StartFetchDelay(AppSettings settings) =>
+        TimeSpan.FromSeconds(Math.Clamp(settings.StartFetchDelaySeconds, StartFetchDelayMinSeconds, StartFetchDelayMaxSeconds));
+
     /// <summary>Effective timeout per repository of „fetch all" (never with a login window).</summary>
     public static TimeSpan FetchAllTimeout(AppSettings settings) =>
         TimeSpan.FromSeconds(Math.Clamp(settings.FetchAllTimeoutSeconds, FetchAllTimeoutMinSeconds, FetchAllTimeoutMaxSeconds));

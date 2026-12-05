@@ -23,6 +23,8 @@ public sealed class WorkspaceItemViewModel : ObservableObject
     private int _ahead;
     private int _behind;
     private bool _isSyncing;
+    private bool _fetchOnStart;
+    private RepoFetchStatus _fetchStatus = RepoFetchStatus.NotFetched;
     private Brush _colorBrush;
     private string _editName = string.Empty;
     private string? _groupId;
@@ -194,8 +196,57 @@ public sealed class WorkspaceItemViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(CanFetch));
                 OnPropertyChanged(nameof(CanPull));
+                NotifyFetchSymbol();
             }
         }
+    }
+
+    /// <summary>Whether the repository is fetched once after the app start (context menu „Beim Start fetchen").</summary>
+    public bool FetchOnStart
+    {
+        get => _fetchOnStart;
+        set
+        {
+            if (SetProperty(ref _fetchOnStart, value))
+            {
+                NotifyFetchSymbol();
+            }
+        }
+    }
+
+    /// <summary>Fetch state of the repository in this session (shared by all tiles of the same repository).</summary>
+    public RepoFetchStatus FetchStatus
+    {
+        get => _fetchStatus;
+        set
+        {
+            if (SetProperty(ref _fetchStatus, value))
+            {
+                NotifyFetchSymbol();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the ⤓ symbol is shown: for „fetch on start" workspaces always, for the others only while a
+    /// fetch/pull runs – so a running sync is visible on every tile.
+    /// </summary>
+    public bool ShowsFetchSymbol => HasRepository && (_fetchOnStart || _isSyncing);
+
+    /// <summary>Appearance of the ⤓ symbol.</summary>
+    public FetchSymbolVisual FetchSymbolVisual => _fetchStatus.ToVisual(_isSyncing);
+
+    /// <summary>Tooltip of the ⤓ symbol (state, time, click action).</summary>
+    public string FetchSymbolTooltip => _fetchStatus.Describe(_isSyncing);
+
+    /// <summary>Re-reads the localized tooltip after a language switch.</summary>
+    public void RefreshFetchTooltip() => OnPropertyChanged(nameof(FetchSymbolTooltip));
+
+    private void NotifyFetchSymbol()
+    {
+        OnPropertyChanged(nameof(ShowsFetchSymbol));
+        OnPropertyChanged(nameof(FetchSymbolVisual));
+        OnPropertyChanged(nameof(FetchSymbolTooltip));
     }
 
     /// <summary>Whether „Fetch" is available: a repository and no sync running.</summary>

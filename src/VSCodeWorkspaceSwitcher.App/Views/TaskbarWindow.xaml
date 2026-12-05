@@ -328,7 +328,8 @@
                                                                 VerticalAlignment="Center"
                                                                 Visibility="{Binding HasAhead, Converter={StaticResource BoolToVis}}"
                                                                 ToolTip="{loc:T Main.Tooltip.CommitsAhead}">
-                                                        <TextBlock Text="&#x2191;" FontSize="10"
+                                                        <!-- ▲/▼ like the upright widget's tiles -->
+                                                        <TextBlock Text="&#x25B2;" FontSize="8" Margin="0,0,2,0" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource TextSecondary}" />
                                                         <TextBlock Text="{Binding Ahead}" FontSize="10"
                                                                    Foreground="{DynamicResource TextSecondary}" />
@@ -337,7 +338,7 @@
                                                                 VerticalAlignment="Center"
                                                                 Visibility="{Binding HasBehind, Converter={StaticResource BoolToVis}}"
                                                                 ToolTip="{loc:T Main.Tooltip.CommitsBehind}">
-                                                        <TextBlock Text="&#x2193;" FontSize="10"
+                                                        <TextBlock Text="&#x25BC;" FontSize="8" Margin="0,0,2,0" VerticalAlignment="Center"
                                                                    Foreground="{DynamicResource TextSecondary}" />
                                                         <TextBlock Text="{Binding Behind}" FontSize="10"
                                                                    Foreground="{DynamicResource TextSecondary}" />

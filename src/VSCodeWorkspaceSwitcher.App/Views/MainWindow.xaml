@@ -326,6 +326,64 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Fetch state of a tile at its right edge (circular arrows, same place in compact mode): dimmed = waiting /
+             not fetched yet, accent and spinning = fetch/pull running, plain = fetched, red with „!" badge = last
+             fetch failed. Deliberately not an arrow, so it cannot be mistaken for the ▲/▼ commit counts. -->
+        <Style x:Key="FetchSymbol" TargetType="Control">
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="15" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="ToolTip" Value="{Binding FetchSymbolTooltip}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Control">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Viewbox>
+                                <Canvas Width="24" Height="24">
+                                    <Path Data="M20,12 A8,8 0 0 1 6.3,17.6 M4,12 A8,8 0 0 1 17.7,6.4"
+                                          Stroke="{TemplateBinding Foreground}" StrokeThickness="2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    <Path Data="M18.8,2.5 V8.1 H13.2 Z M5.2,21.5 V15.9 H10.8 Z"
+                                          Fill="{TemplateBinding Foreground}" />
+                                </Canvas>
+                            </Viewbox>
+                            <Border x:Name="ErrorBadge" Width="9" Height="9" CornerRadius="4.5" Background="#D64545"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-3,-3,0"
+                                    Visibility="Collapsed">
+                                <TextBlock Text="!" FontSize="7" FontWeight="Bold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding FetchSymbolVisual}" Value="Error">
+                                <Setter TargetName="ErrorBadge" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding FetchSymbolVisual}" Value="Faded">
+                    <Setter Property="Opacity" Value="0.4" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding FetchSymbolVisual}" Value="Error">
+                    <Setter Property="Foreground" Value="#D64545" />
+                </DataTrigger>
+                <!-- Rotation via attached property, not a named Storyboard: StopStoryboard cannot find the name in a
+                     style derived via BasedOn and throws – the symbol then kept animating. -->
+                <DataTrigger Binding="{Binding FetchSymbolVisual}" Value="Running">
+                    <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                    <Setter Property="local:SpinAnimation.IsActive" Value="True" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
 
     <Border x:Name="RootCard" CornerRadius="12" Background="{DynamicResource CardBackground}"
@@ -610,6 +668,10 @@
                                                   Visibility="{Binding HasRepository, Converter={StaticResource BoolToVis}}" />
                                         <MenuItem Header="{loc:T Ctx.Pull}" Click="OnMenuPull" IsEnabled="{Binding CanPull}"
                                                   Visibility="{Binding HasRepository, Converter={StaticResource BoolToVis}}" />
+                                        <!-- Toggle: the check mark shows the state; the click handler switches it -->
+                                        <MenuItem Header="{loc:T Ctx.FetchOnStart}" Click="OnMenuToggleFetchOnStart"
+                                                  IsChecked="{Binding FetchOnStart, Mode=OneWay}"
+                                                  Visibility="{Binding HasRepository, Converter={StaticResource BoolToVis}}" />
                                         <Separator />
                                         <!-- The submenu is filled dynamically with the existing groups on open;
                                              the placeholder makes WPF treat the entry as a submenu. -->
@@ -698,26 +760,30 @@
                                                          VerticalAlignment="Center" Fill="#FFC400"
                                                          ToolTip="{loc:T Main.Tooltip.UncommittedChanges}"
                                                          Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}" />
-                                                <!-- Ahead/behind relative to the upstream, each only when value > 0 -->
-                                                <StackPanel Orientation="Horizontal" Margin="5,0,0,0"
+                                                <!-- Ahead/behind relative to the upstream, each only when value > 0. Triangles
+                                                     (not arrows) and a larger bold count, so they read as commit counts and
+                                                     cannot be mistaken for the fetch symbol at the right edge. -->
+                                                <StackPanel Orientation="Horizontal" Margin="6,0,0,0"
                                                             VerticalAlignment="Center"
                                                             Visibility="{Binding HasAhead, Converter={StaticResource BoolToVis}}"
                                                             ToolTip="{loc:T Main.Tooltip.CommitsAhead}">
-                                                    <TextBlock Text="&#x2191;" FontSize="10"
+                                                    <TextBlock Text="&#x25B2;" FontSize="8" Margin="0,0,2,0" VerticalAlignment="Center"
                                                                Foreground="{DynamicResource TextSecondary}" />
-                                                    <TextBlock Text="{Binding Ahead}" FontSize="10"
+                                                    <TextBlock Text="{Binding Ahead}" FontSize="11" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center"
                                                                Foreground="{DynamicResource TextSecondary}" />
                                                 </StackPanel>
-                                                <!-- ↓ is clickable: pulls the incoming commits (fast-forward only). The
+                                                <!-- ▼ is clickable: pulls the incoming commits (fast-forward only). The
                                                      handler marks the click handled, so the tile does not open. -->
-                                                <StackPanel Orientation="Horizontal" Margin="4,0,0,0"
+                                                <StackPanel Orientation="Horizontal" Margin="6,0,0,0"
                                                             VerticalAlignment="Center" Cursor="Hand" Background="Transparent"
                                                             Visibility="{Binding HasBehind, Converter={StaticResource BoolToVis}}"
                                                             ToolTip="{loc:T Main.Tooltip.PullBehind}"
                                                             MouseLeftButtonUp="OnBehindBadgeClick">
-                                                    <TextBlock Text="&#x2193;" FontSize="10"
+                                                    <TextBlock Text="&#x25BC;" FontSize="8" Margin="0,0,2,0" VerticalAlignment="Center"
                                                                Foreground="{DynamicResource Accent}" />
-                                                    <TextBlock Text="{Binding Behind}" FontSize="10" TextDecorations="Underline"
+                                                    <TextBlock Text="{Binding Behind}" FontSize="11" FontWeight="SemiBold"
+                                                               TextDecorations="Underline" VerticalAlignment="Center"
                                                                Foreground="{DynamicResource Accent}" />
                                                 </StackPanel>
                                             </StackPanel>
@@ -731,11 +797,32 @@
                                                  Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" />
                                     </Grid>
 
-                                    <!-- „running" dot, only when a window is open -->
-                                    <Ellipse Grid.Column="3" Width="8" Height="8" Margin="6,0,10,0"
-                                             VerticalAlignment="Center"
-                                             Fill="{DynamicResource RunningIndicator}"
-                                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                                    <!-- Right edge: fetch state (same place in normal and compact mode; click fetches
+                                         now) and the „running" dot -->
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Control Style="{StaticResource FetchSymbol}" MouseLeftButtonUp="OnFetchSymbolClick"
+                                                 Visibility="{Binding ShowsFetchSymbol, Converter={StaticResource BoolToVis}}" />
+                                        <!-- The dot's slot stays reserved next to a fetch symbol, so the symbols of open
+                                             and closed workspaces line up -->
+                                        <Grid Width="8" Margin="6,0,10,0">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShowsFetchSymbol}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Grid.Style>
+                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center"
+                                                     Fill="{DynamicResource RunningIndicator}"
+                                                     Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -858,10 +945,25 @@
                                   Width="26" Height="26" FontSize="12" Content="&#x1F441;" Margin="0,0,6,0"
                                   ToolTip="{loc:T Main.Tooltip.ToggleHidden}" />
                     <!-- Fetch all repositories once (never with a login window) -->
-                    <Button Style="{StaticResource IconButton}" Content="&#x2913;" Command="{Binding FetchAllCommand}"
-                            Width="26" Height="26" FontSize="12" Margin="0,0,6,0"
-                            IsEnabled="{Binding CanFetchAll}"
-                            ToolTip="{loc:T Main.Tooltip.FetchAll}" />
+                    <!-- Progress while „Alle fetchen" / the start fetch runs, e.g. „2/5" -->
+                    <TextBlock Text="{Binding FetchProgressText}" FontSize="10" VerticalAlignment="Center"
+                               Margin="0,0,4,0" Foreground="{DynamicResource TextSecondary}"
+                               Visibility="{Binding HasFetchProgress, Converter={StaticResource BoolToVis}}" />
+                    <Grid Margin="0,0,6,0">
+                        <!-- ⇊ = all repositories; deliberately not ⤓, which stands for a single repository on the tiles -->
+                        <Button Style="{StaticResource IconButton}" Content="&#x21CA;" Command="{Binding FetchAllCommand}"
+                                Width="26" Height="26" FontSize="12"
+                                IsEnabled="{Binding CanFetchAll}"
+                                ToolTip="{Binding FetchAllTooltip}" ToolTipService.ShowOnDisabled="True" />
+                        <!-- Red badge: repositories whose last fetch failed (details in the tooltip) -->
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,-5,0"
+                                MinWidth="14" Height="14" CornerRadius="7" Padding="3,0" Background="#D64545"
+                                IsHitTestVisible="False"
+                                Visibility="{Binding HasFetchFailures, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding FailedFetchCount}" FontSize="9" FontWeight="Bold" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
                     <Button Style="{StaticResource IconButton}" Content="&#x21BB;" Command="{Binding RefreshCommand}"
                             Width="26" Height="26" FontSize="12"
                             ToolTip="{loc:T Main.Tooltip.RefreshWorkspaces}" />
