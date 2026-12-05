@@ -966,6 +966,49 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- Card: quick switcher – global hotkey opens a search overlay from anywhere -->
+                            <Border Style="{StaticResource SettingsCard}">
+                                <StackPanel>
+                                    <Border Style="{StaticResource SettingsCardHead}">
+                                        <DockPanel>
+                                            <TextBlock Text="&#x2328;" Style="{StaticResource SettingsCardIcon}" />
+                                            <TextBlock Text="{loc:T Settings.Group.QuickSwitcher}" Style="{StaticResource SettingsCardTitle}" />
+                                        </DockPanel>
+                                    </Border>
+                                    <StackPanel Style="{StaticResource SettingsCardBody}">
+                                        <StackPanel Style="{StaticResource SettingsRow}">
+                                            <CheckBox Content="{loc:T Settings.QuickSwitcher}"
+                                                      IsChecked="{Binding QuickSwitcherEnabled}" Margin="0" />
+                                            <TextBlock Text="{loc:T Settings.QuickSwitcher.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                            <Grid Margin="0,6,0,0" IsEnabled="{Binding QuickSwitcherEnabled}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Text="{Binding QuickSwitcherText}"
+                                                           Visibility="{Binding IsCapturingQuickSwitcher, Converter={StaticResource InvBoolToVis}}" />
+                                                <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondary}" FontStyle="Italic"
+                                                           TextWrapping="Wrap"
+                                                           Text="{loc:T Settings.CaptureHint.ClickThrough}"
+                                                           Visibility="{Binding IsCapturingQuickSwitcher, Converter={StaticResource BoolToVis}}" />
+                                                <Button Grid.Column="1" Content="{loc:T Settings.Capture}" Command="{Binding StartCaptureQuickSwitcherCommand}"
+                                                        Width="90" Padding="8,4" Margin="6,0,0,0" Cursor="Hand" FontSize="12"
+                                                        Background="{DynamicResource ControlBackground}"
+                                                        Foreground="{DynamicResource TextPrimary}" BorderThickness="0" />
+                                            </Grid>
+                                            <!-- Warning: taken by another application or same as click-through -->
+                                            <TextBlock Text="{Binding QuickSwitcherHint}" Style="{StaticResource HintLabel}"
+                                                       Foreground="#D64545" Margin="0,6,0,0"
+                                                       Visibility="{Binding HasQuickSwitcherHint, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Card: click-through – hold a combination to let clicks pass to the window behind -->
                             <Border Style="{StaticResource SettingsCard}">
                                 <StackPanel>

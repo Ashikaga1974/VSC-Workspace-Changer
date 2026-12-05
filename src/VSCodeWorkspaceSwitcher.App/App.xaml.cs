@@ -30,6 +30,8 @@ public partial class App : Application
     private AutostartManager? _autostartManager;
     private SettingsWindow? _settingsWindow;
     private AboutWindow? _aboutWindow;
+    private GlobalHotkey? _hotkey;
+    private QuickSwitcherWindow? _quickSwitcher;
 
     /// <summary>Builds the object graph and opens the window.</summary>
     protected override void OnStartup(StartupEventArgs e)
@@ -65,6 +67,10 @@ public partial class App : Application
             _settings, _settingsStore);
         _window = CreateWindow();
         _window.Show();
+
+        _hotkey = new GlobalHotkey();
+        _hotkey.Pressed += (_, _) => ToggleQuickSwitcher();
+        ApplyQuickSwitcherHotkey();
 
         _autostartManager = new AutostartManager(new RunKeyAutostartRegistry());
         // Correct a stale autostart entry (after moving/renaming the program folder) to the current .exe path.
@@ -354,6 +360,88 @@ public partial class App : Application
         _settingsStore.Save(_settings);
     }
 
+    // ===================== Quick switcher (global hotkey) =====================
+
+    /// <summary>
+    /// Registers the hotkey from the settings, or releases it when the feature is off. Returns whether it is
+    /// active – false also when another application already holds the combination.
+    /// </summary>
+    private bool ApplyQuickSwitcherHotkey()
+    {
+        if (_hotkey is null || _settings is null)
+        {
+            return false;
+        }
+
+        if (!_settings.QuickSwitcherEnabled)
+        {
+            _hotkey.Unregister();
+            return false;
+        }
+
+        return _hotkey.Register(_settings.QuickSwitcherModifiers, _settings.QuickSwitcherKey);
+    }
+
+    private bool SetQuickSwitcherEnabled(bool enabled)
+    {
+        if (_settings is null || _settingsStore is null)
+        {
+            return false;
+        }
+
+        _settings.QuickSwitcherEnabled = enabled;
+        _settingsStore.Save(_settings);
+        return ApplyQuickSwitcherHotkey();
+    }
+
+    private bool SetQuickSwitcherGesture(RevealModifierKeys modifiers, Key key)
+    {
+        if (_settings is null || _settingsStore is null)
+        {
+            return false;
+        }
+
+        // Stored even when another app holds it: the settings show the hint, and the user picks another one.
+        _settings.QuickSwitcherModifiers = modifiers;
+        _settings.QuickSwitcherKey = key;
+        _settingsStore.Save(_settings);
+        return ApplyQuickSwitcherHotkey();
+    }
+
+    private void SuspendQuickSwitcherHotkey(bool suspend)
+    {
+        if (suspend)
+        {
+            _hotkey?.Unregister();
+        }
+        else
+        {
+            ApplyQuickSwitcherHotkey();
+        }
+    }
+
+    /// <summary>Opens the overlay, or closes it when the hotkey is pressed again while it is open.</summary>
+    private void ToggleQuickSwitcher()
+    {
+        if (_viewModel is null)
+        {
+            return;
+        }
+
+        if (_quickSwitcher is not null)
+        {
+            _quickSwitcher.Close();
+            return;
+        }
+
+        var viewModel = new QuickSwitcherViewModel(
+            _viewModel.RankForQuickSwitcher,
+            item => _viewModel.OpenWorkspaceCommand.Execute(item));
+        _quickSwitcher = new QuickSwitcherWindow(viewModel);
+        _quickSwitcher.Closed += (_, _) => _quickSwitcher = null;
+        _quickSwitcher.Show();
+    }
+
     /// <summary>
     /// Opens the settings dialog next to the main window. If it is already open, it is only brought to the
     /// foreground (no second instance).
@@ -392,6 +480,10 @@ public partial class App : Application
             SetCompactMode: SetCompactMode,
             SetClickThroughEnabled: SetClickThroughEnabled,
             SetClickThroughGesture: SetClickThroughGesture,
+            SetQuickSwitcherEnabled: SetQuickSwitcherEnabled,
+            SetQuickSwitcherGesture: SetQuickSwitcherGesture,
+            SuspendQuickSwitcherHotkey: SuspendQuickSwitcherHotkey,
+            IsQuickSwitcherHotkeyActive: () => _hotkey?.IsRegistered ?? false,
             ApplyOpacity: ApplyOpacity,
             // Folder added/removed -> reload the workspaces. The list height stays deliberately constant
             // (frozen), the list scrolls when there are more entries.
@@ -407,6 +499,8 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) =>
         {
             _settingsWindow = null;
+            // A capture interrupted by closing the dialog must not leave the hotkey released.
+            ApplyQuickSwitcherHotkey();
             // Dialog closed -> allow auto-hide again (hides if the mouse is not on the window).
             (_window as MainWindow)?.SetAutoHideSuspended(false);
         };
@@ -499,6 +593,7 @@ public partial class App : Application
         _settingsStore.Save(_settings);
 
         ThemeManager.SetPreference(_settings.Theme);
+        ApplyQuickSwitcherHotkey();
 
         // Reset can change the display mode -> establish the matching window type before applying.
         EnsureWindowMatchesMode();
@@ -562,6 +657,7 @@ public partial class App : Application
         }
 
         ThemeManager.Shutdown();
+        _hotkey?.Dispose();
         _trayIcon?.Dispose();
         base.OnExit(e);
     }

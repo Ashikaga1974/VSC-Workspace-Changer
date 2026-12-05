@@ -4,6 +4,11 @@
     <ProjectReference Include="..\VSCodeWorkspaceSwitcher.Core\VSCodeWorkspaceSwitcher.Core.csproj" />
   </ItemGroup>
 
+  <!-- Testprojekt darf interne Hilfslogik (z. B. GlobalHotkey.ToNativeModifiers) prüfen. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="VSCodeWorkspaceSwitcher.Tests" />
+  </ItemGroup>
+
   <!-- Mitgelieferte Sprachkataloge als eingebettete Ressourcen (garantierte Fallback-Basis). -->
   <ItemGroup>
     <EmbeddedResource Include="Resources\Lang\*.json" />

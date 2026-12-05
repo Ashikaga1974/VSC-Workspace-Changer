@@ -96,6 +96,15 @@ public sealed class AppSettings
     /// <summary>Main key of the click-through hold combination (combined with <see cref="ClickThroughModifiers"/>).</summary>
     public Key ClickThroughKey { get; set; } = Key.C;
 
+    /// <summary>Whether the global hotkey opens the quick switcher overlay.</summary>
+    public bool QuickSwitcherEnabled { get; set; } = true;
+
+    /// <summary>Modifier keys of the quick switcher hotkey.</summary>
+    public RevealModifierKeys QuickSwitcherModifiers { get; set; } = RevealModifierKeys.Control | RevealModifierKeys.Alt;
+
+    /// <summary>Main key of the quick switcher hotkey (combined with <see cref="QuickSwitcherModifiers"/>).</summary>
+    public Key QuickSwitcherKey { get; set; } = Key.W;
+
     /// <summary>
     /// Per-workspace user customizations (custom name, sort order, hidden). The key is the lower-cased file
     /// path of the .code-workspace so the mapping stays stable.
@@ -216,6 +225,9 @@ public sealed class AppSettings
         ClickThroughEnabled = defaults.ClickThroughEnabled;
         ClickThroughModifiers = defaults.ClickThroughModifiers;
         ClickThroughKey = defaults.ClickThroughKey;
+        QuickSwitcherEnabled = defaults.QuickSwitcherEnabled;
+        QuickSwitcherModifiers = defaults.QuickSwitcherModifiers;
+        QuickSwitcherKey = defaults.QuickSwitcherKey;
         WorkspaceOverrides = defaults.WorkspaceOverrides;
         Groups = defaults.Groups;
         Topmost = defaults.Topmost;

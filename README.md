@@ -13,6 +13,11 @@ with a click.
 
 ## Features
 
+- **Quick switcher**: press **Ctrl+Alt+W** anywhere to open a search overlay on the
+  monitor under the mouse. Type, pick with ↑/↓, press Enter: the workspace opens, or its
+  window comes to the front if it is already open. Esc or a click elsewhere closes it.
+  The shortcut can be changed or turned off under **Settings → Behavior → Quick
+  switcher**; a hint appears there if another application already uses it
 - **Workspace scan** across multiple root directories with configurable depth
 - **Groups** to organize workspaces by topic; the group header shows *open / total*
   and its context menu can **open all** workspaces of the group at once (already

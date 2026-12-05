@@ -681,6 +681,29 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Ranking for the quick switcher overlay. Independent of the widget's own search, hidden toggle and
+    /// attention filter: always all non-hidden workspaces. Empty query = favorites and open ones first;
+    /// otherwise the same fuzzy ranking as the search box.
+    /// </summary>
+    public IReadOnlyList<QuickSwitcherItem> RankForQuickSwitcher(string query)
+    {
+        IEnumerable<WorkspaceItemViewModel> candidates = _allWorkspaces.Where(item => !item.IsHidden);
+
+        IEnumerable<WorkspaceItemViewModel> ranked = string.IsNullOrWhiteSpace(query)
+            ? candidates.OrderBy(DisplayRank)
+            : candidates
+                .Select(item => (item, score: BestMatchScore(item, query.Trim())))
+                .Where(x => x.score > int.MinValue)
+                .OrderByDescending(x => x.score)
+                .ThenBy(x => x.item.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .Select(x => x.item);
+
+        return ranked
+            .Select(item => new QuickSwitcherItem(item, item.GroupId is null ? null : GroupVmFor(item.GroupId).DisplayName))
+            .ToList();
+    }
+
+    /// <summary>
     /// Best fuzzy score of a workspace for the query – measured over display name and original name, so both
     /// renamed and original workspaces are found.
     /// </summary>

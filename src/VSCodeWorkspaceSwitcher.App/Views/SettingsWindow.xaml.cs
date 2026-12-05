@@ -98,7 +98,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (!vm.IsCapturingClickThrough)
+        if (!vm.IsCapturingClickThrough && !vm.IsCapturingQuickSwitcher)
         {
             return;
         }
@@ -111,7 +111,15 @@ public partial class SettingsWindow : Window
 
         if (actual == Key.Escape)
         {
-            vm.CancelCaptureClickThrough();
+            if (vm.IsCapturingQuickSwitcher)
+            {
+                vm.CancelCaptureQuickSwitcher();
+            }
+            else
+            {
+                vm.CancelCaptureClickThrough();
+            }
+
             return;
         }
 
@@ -127,7 +135,14 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        vm.CommitClickThrough(modifiers, actual);
+        if (vm.IsCapturingQuickSwitcher)
+        {
+            vm.CommitQuickSwitcher(modifiers, actual);
+        }
+        else
+        {
+            vm.CommitClickThrough(modifiers, actual);
+        }
     }
 
     /// <summary>Reads the currently pressed modifier keys as <see cref="RevealModifierKeys"/>.</summary>

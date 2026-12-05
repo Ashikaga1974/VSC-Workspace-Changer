@@ -53,6 +53,7 @@ public sealed class SettingsViewModel : ObservableObject
         ResetCommand = new RelayCommand(Reset);
         StartCaptureGestureCommand = new RelayCommand(StartCaptureGesture);
         StartCaptureClickThroughCommand = new RelayCommand(StartCaptureClickThrough);
+        StartCaptureQuickSwitcherCommand = new RelayCommand(StartCaptureQuickSwitcher);
 
         LoadFromSettings();
     }
@@ -493,6 +494,105 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>Cancels the running click-through capture without changing the existing combination.</summary>
     public void CancelCaptureClickThrough() => IsCapturingClickThrough = false;
 
+    // ===================== Quick switcher hotkey =====================
+
+    private bool _quickSwitcherEnabled;
+
+    /// <summary>Whether the global hotkey opens the quick switcher.</summary>
+    public bool QuickSwitcherEnabled
+    {
+        get => _quickSwitcherEnabled;
+        set
+        {
+            if (SetProperty(ref _quickSwitcherEnabled, value) && !_loading)
+            {
+                bool active = _actions.SetQuickSwitcherEnabled(value);
+                QuickSwitcherHint = value && !active ? Loc.T("Settings.QuickSwitcher.InUse") : string.Empty;
+            }
+        }
+    }
+
+    private string _quickSwitcherText = string.Empty;
+
+    /// <summary>Readable display of the hotkey (e.g. „Strg + Alt + W").</summary>
+    public string QuickSwitcherText
+    {
+        get => _quickSwitcherText;
+        private set => SetProperty(ref _quickSwitcherText, value);
+    }
+
+    private string _quickSwitcherHint = string.Empty;
+
+    /// <summary>Warning below the hotkey (taken by another app, conflict); empty = nothing to report.</summary>
+    public string QuickSwitcherHint
+    {
+        get => _quickSwitcherHint;
+        private set
+        {
+            if (SetProperty(ref _quickSwitcherHint, value))
+            {
+                OnPropertyChanged(nameof(HasQuickSwitcherHint));
+            }
+        }
+    }
+
+    /// <summary>Whether <see cref="QuickSwitcherHint"/> is shown.</summary>
+    public bool HasQuickSwitcherHint => _quickSwitcherHint.Length > 0;
+
+    private bool _isCapturingQuickSwitcher;
+
+    /// <summary>Whether a new hotkey is currently being captured.</summary>
+    public bool IsCapturingQuickSwitcher
+    {
+        get => _isCapturingQuickSwitcher;
+        private set => SetProperty(ref _isCapturingQuickSwitcher, value);
+    }
+
+    /// <summary>Starts the capture mode for the hotkey.</summary>
+    public ICommand StartCaptureQuickSwitcherCommand { get; }
+
+    /// <summary>
+    /// Activates capture. The hotkey is released meanwhile – otherwise Windows would swallow the current
+    /// combination and the dialog could never capture it again.
+    /// </summary>
+    private void StartCaptureQuickSwitcher()
+    {
+        _actions.SuspendQuickSwitcherHotkey(true);
+        IsCapturingQuickSwitcher = true;
+    }
+
+    /// <summary>
+    /// Adopts a captured hotkey and registers it. A combination equal to the click-through hold combination is
+    /// rejected, since both would react to the same keys.
+    /// </summary>
+    public void CommitQuickSwitcher(RevealModifierKeys modifiers, Key key)
+    {
+        if (modifiers == RevealModifierKeys.None || key == Key.None)
+        {
+            return;
+        }
+
+        IsCapturingQuickSwitcher = false;
+
+        if (_settings.ClickThroughEnabled && modifiers == _settings.ClickThroughModifiers && key == _settings.ClickThroughKey)
+        {
+            _actions.SuspendQuickSwitcherHotkey(false);
+            QuickSwitcherHint = Loc.T("Settings.QuickSwitcher.ConflictClickThrough");
+            return;
+        }
+
+        QuickSwitcherText = RevealGesture.DescribeKeyCombo(modifiers, key);
+        bool active = _actions.SetQuickSwitcherGesture(modifiers, key);
+        QuickSwitcherHint = _quickSwitcherEnabled && !active ? Loc.T("Settings.QuickSwitcher.InUse") : string.Empty;
+    }
+
+    /// <summary>Cancels the capture and registers the previous hotkey again.</summary>
+    public void CancelCaptureQuickSwitcher()
+    {
+        IsCapturingQuickSwitcher = false;
+        _actions.SuspendQuickSwitcherHotkey(false);
+    }
+
     private double _windowHeight;
 
     /// <summary>Fixed total height of the window (pixels).</summary>
@@ -668,6 +768,12 @@ public sealed class SettingsViewModel : ObservableObject
         ClickThroughEnabled = _settings.ClickThroughEnabled;
         ClickThroughText = RevealGesture.DescribeKeyCombo(_settings.ClickThroughModifiers, _settings.ClickThroughKey);
         IsCapturingClickThrough = false;
+        QuickSwitcherEnabled = _settings.QuickSwitcherEnabled;
+        QuickSwitcherText = RevealGesture.DescribeKeyCombo(_settings.QuickSwitcherModifiers, _settings.QuickSwitcherKey);
+        IsCapturingQuickSwitcher = false;
+        QuickSwitcherHint = _settings.QuickSwitcherEnabled && !_actions.IsQuickSwitcherHotkeyActive()
+            ? Loc.T("Settings.QuickSwitcher.InUse")
+            : string.Empty;
         Opacity = _settings.Opacity;
         TokenMonitorStackingEnabled = _settings.TokenMonitorStackingEnabled;
         TokenMonitorProcessName = _settings.TokenMonitorProcessName;
