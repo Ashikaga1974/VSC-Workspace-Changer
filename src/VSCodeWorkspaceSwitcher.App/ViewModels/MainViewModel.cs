@@ -61,6 +61,9 @@ public sealed class MainViewModel : ObservableObject
     private string _otherWindowsSignature = string.Empty;
     private int _runningCount;
     private bool _showHidden;
+    private AttentionFilter _attentionFilter;
+    private int _uncommittedCount;
+    private int _unpushedCount;
     private string _searchText = string.Empty;
 
     // Increments on every rescan so a still-running git run is discarded after a rescan.
@@ -122,6 +125,8 @@ public sealed class MainViewModel : ObservableObject
     private void OnCultureChanged(object? sender, EventArgs e)
     {
         _ungrouped.DisplayName = Loc.T("Group.Ungrouped");
+        OnPropertyChanged(nameof(UncommittedChipText));
+        OnPropertyChanged(nameof(UnpushedChipText));
         UpdateRunningState();
     }
 
@@ -174,6 +179,83 @@ public sealed class MainViewModel : ObservableObject
             }
         }
     }
+
+    /// <summary>Active „Offene Baustellen" filter; reset automatically when nothing matches it anymore.</summary>
+    public AttentionFilter AttentionFilter
+    {
+        get => _attentionFilter;
+        private set
+        {
+            if (SetProperty(ref _attentionFilter, value))
+            {
+                OnPropertyChanged(nameof(IsUncommittedFilterActive));
+                OnPropertyChanged(nameof(IsUnpushedFilterActive));
+                ApplyFilter();
+            }
+        }
+    }
+
+    /// <summary>Toggle state of the „uncommitted" chip; switching it on replaces any other filter.</summary>
+    public bool IsUncommittedFilterActive
+    {
+        get => _attentionFilter == AttentionFilter.Uncommitted;
+        set => AttentionFilter = value ? AttentionFilter.Uncommitted : AttentionFilter.None;
+    }
+
+    /// <summary>Toggle state of the „unpushed" chip; switching it on replaces any other filter.</summary>
+    public bool IsUnpushedFilterActive
+    {
+        get => _attentionFilter == AttentionFilter.Unpushed;
+        set => AttentionFilter = value ? AttentionFilter.Unpushed : AttentionFilter.None;
+    }
+
+    /// <summary>Number of listable workspaces with uncommitted changes (independent of search and filter).</summary>
+    public int UncommittedCount
+    {
+        get => _uncommittedCount;
+        private set
+        {
+            if (SetProperty(ref _uncommittedCount, value))
+            {
+                OnPropertyChanged(nameof(HasAttention));
+                OnPropertyChanged(nameof(HasUncommitted));
+                OnPropertyChanged(nameof(UncommittedChipText));
+            }
+        }
+    }
+
+    /// <summary>Whether the „uncommitted" chip is shown.</summary>
+    public bool HasUncommitted => _uncommittedCount > 0;
+
+    /// <summary>Label of the „uncommitted" chip, e.g. „2 uncommittet".</summary>
+    public string UncommittedChipText => Loc.T("Main.Chip.Uncommitted", _uncommittedCount);
+
+    /// <summary>Number of listable workspaces ahead of their upstream (independent of search and filter).</summary>
+    public int UnpushedCount
+    {
+        get => _unpushedCount;
+        private set
+        {
+            if (SetProperty(ref _unpushedCount, value))
+            {
+                OnPropertyChanged(nameof(HasAttention));
+                OnPropertyChanged(nameof(HasUnpushed));
+                OnPropertyChanged(nameof(UnpushedChipText));
+            }
+        }
+    }
+
+    /// <summary>Whether the „unpushed" chip is shown.</summary>
+    public bool HasUnpushed => _unpushedCount > 0;
+
+    /// <summary>Label of the „unpushed" chip, e.g. „↑ 1 ungepusht".</summary>
+    public string UnpushedChipText => Loc.T("Main.Chip.Unpushed", _unpushedCount);
+
+    /// <summary>Whether at least one chip is shown – the chip row stays collapsed otherwise.</summary>
+    public bool HasAttention => _uncommittedCount > 0 || _unpushedCount > 0;
+
+    /// <summary>Switches the attention filter off (e.g. when changing to the taskbar bar, which has no chips).</summary>
+    public void ClearAttentionFilter() => AttentionFilter = AttentionFilter.None;
 
     /// <summary>Whether hidden workspaces are shown (dimmed) as well.</summary>
     public bool ShowHidden
@@ -356,6 +438,8 @@ public sealed class MainViewModel : ObservableObject
                 item.Ahead = status?.Ahead ?? 0;
                 item.Behind = status?.Behind ?? 0;
             }
+
+            RefreshAttention();
         }
         finally
         {
@@ -493,6 +577,8 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private void ApplyFilter()
     {
+        UpdateAttentionCounts();
+
         Workspaces.Clear();
         foreach (WorkspaceItemViewModel item in GetVisibleInDisplayOrder())
         {
@@ -503,6 +589,60 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Counts the chips' workspaces over all listable ones (hidden only while „show hidden" is on). When the
+    /// active filter no longer matches anything, it is switched off – otherwise its chip would disappear and
+    /// leave an empty list without a way back. The field is reset directly, as the caller rebuilds the list.
+    /// </summary>
+    private void UpdateAttentionCounts()
+    {
+        List<WorkspaceItemViewModel> listable = _allWorkspaces.Where(IsListable).ToList();
+        UncommittedCount = listable.Count(item => item.IsDirty);
+        UnpushedCount = listable.Count(item => item.HasAhead);
+
+        bool filterEmpty = _attentionFilter switch
+        {
+            AttentionFilter.Uncommitted => UncommittedCount == 0,
+            AttentionFilter.Unpushed => UnpushedCount == 0,
+            _ => false,
+        };
+
+        if (filterEmpty)
+        {
+            _attentionFilter = AttentionFilter.None;
+            OnPropertyChanged(nameof(AttentionFilter));
+            OnPropertyChanged(nameof(IsUncommittedFilterActive));
+            OnPropertyChanged(nameof(IsUnpushedFilterActive));
+        }
+    }
+
+    /// <summary>
+    /// Re-evaluates the chips after new git results. The list is rebuilt only when an active filter now yields
+    /// a different set – otherwise the 15-second git refresh would make the list flicker.
+    /// </summary>
+    private void RefreshAttention()
+    {
+        // Remember before counting: UpdateAttentionCounts may switch an emptied filter off, and then the list
+        // must be rebuilt unfiltered.
+        bool wasFiltered = _attentionFilter != AttentionFilter.None;
+        UpdateAttentionCounts();
+        if (wasFiltered && !GetVisibleInDisplayOrder().SequenceEqual(Workspaces))
+        {
+            ApplyFilter();
+        }
+    }
+
+    /// <summary>Whether the workspace may appear in the list at all (hidden state).</summary>
+    private bool IsListable(WorkspaceItemViewModel item) => _showHidden || !item.IsHidden;
+
+    /// <summary>Whether the workspace passes the active „Offene Baustellen" filter.</summary>
+    private bool MatchesAttentionFilter(WorkspaceItemViewModel item) => _attentionFilter switch
+    {
+        AttentionFilter.Uncommitted => item.IsDirty,
+        AttentionFilter.Unpushed => item.HasAhead,
+        _ => true,
+    };
+
+    /// <summary>
     /// Visible workspaces in display order: favorites at the very top (open first), then the remaining open
     /// ones, then the rest – within each group stable in the stored base order (OrderBy is stable). With an
     /// active search this order yields to match quality (fuzzy score).
@@ -510,7 +650,8 @@ public sealed class MainViewModel : ObservableObject
     private IEnumerable<WorkspaceItemViewModel> GetVisibleInDisplayOrder()
     {
         IEnumerable<WorkspaceItemViewModel> visible = _allWorkspaces
-            .Where(item => _showHidden || !item.IsHidden);
+            .Where(IsListable)
+            .Where(MatchesAttentionFilter);
 
         if (string.IsNullOrWhiteSpace(_searchText))
         {
@@ -670,6 +811,12 @@ public sealed class MainViewModel : ObservableObject
             : Loc.T("Status.OtherWindows.Many", otherCount);
 
         int hiddenCount = _allWorkspaces.Count(w => w.IsHidden);
+        if (_attentionFilter != AttentionFilter.None)
+        {
+            StatusText = Loc.T("Status.Filtered", Workspaces.Count, _allWorkspaces.Count(IsListable), runningCount);
+            return;
+        }
+
         StatusText = hiddenCount > 0
             ? Loc.T("Status.WithHidden", Workspaces.Count, runningCount, hiddenCount)
             : Loc.T("Status.Normal", Workspaces.Count, runningCount);

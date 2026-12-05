@@ -30,12 +30,17 @@
     "Main.Tooltip.ToggleOtherInstances": "Sonstige VSCode-Instanzen auf-/zuklappen",
     "Main.Tooltip.ToggleHidden": "Ausgeblendete anzeigen/verbergen",
     "Main.Tooltip.RefreshWorkspaces": "Workspaces neu einlesen",
+    "Main.Tooltip.FilterUncommitted": "Nur Workspaces mit uncommitteten Änderungen zeigen",
+    "Main.Tooltip.FilterUnpushed": "Nur Workspaces mit ungepushten Commits zeigen",
+    "Main.Chip.Uncommitted": "{0} uncommittet",
+    "Main.Chip.Unpushed": "↑ {0} ungepusht",
 
     "Taskbar.NewButton": "Neu",
     "Taskbar.Tooltip.CloseToTray": "Ins Tray schließen",
 
     "Status.Normal": "{0} Workspaces · {1} offen",
     "Status.WithHidden": "{0} sichtbar · {1} offen · {2} ausgeblendet",
+    "Status.Filtered": "{0} von {1} gefiltert · {2} offen",
     "Status.OtherWindows.One": "1 weiteres VSCode-Fenster offen",
     "Status.OtherWindows.Many": "{0} weitere VSCode-Fenster offen",
     "Status.OpenFailed": "Öffnen fehlgeschlagen: {0}",

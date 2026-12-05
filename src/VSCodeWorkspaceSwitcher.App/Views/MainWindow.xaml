@@ -802,8 +802,27 @@
                 </ScrollViewer>
             </StackPanel>
 
-            <!-- Footer: status + show-hidden toggle + manual refresh -->
-            <Grid Grid.Row="4" Margin="0,10,0,0">
+            <!-- Footer: „Offene Baustellen" chips (only when something is pending), below status + show-hidden
+                 toggle + manual refresh -->
+            <StackPanel Grid.Row="4">
+            <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasAttention, Converter={StaticResource BoolToVis}}">
+                <ToggleButton Style="{StaticResource IconToggleButton}" Height="22" Margin="0,0,6,0" FontSize="10"
+                              IsChecked="{Binding IsUncommittedFilterActive}"
+                              ToolTip="{loc:T Main.Tooltip.FilterUncommitted}"
+                              Visibility="{Binding HasUncommitted, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Orientation="Horizontal" Margin="8,0">
+                        <Ellipse Width="7" Height="7" Fill="#FFC400" VerticalAlignment="Center" Margin="0,0,5,0" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding UncommittedChipText}" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource IconToggleButton}" Height="22" FontSize="10"
+                              IsChecked="{Binding IsUnpushedFilterActive}"
+                              ToolTip="{loc:T Main.Tooltip.FilterUnpushed}"
+                              Visibility="{Binding HasUnpushed, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Margin="8,0" VerticalAlignment="Center" Text="{Binding UnpushedChipText}" />
+                </ToggleButton>
+            </WrapPanel>
+            <Grid Margin="0,10,0,0">
                 <TextBlock Text="{Binding StatusText}" FontSize="10" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextSecondary}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -815,6 +834,7 @@
                             ToolTip="{loc:T Main.Tooltip.RefreshWorkspaces}" />
                 </StackPanel>
             </Grid>
+            </StackPanel>
         </Grid>
     </Border>
 </Window>

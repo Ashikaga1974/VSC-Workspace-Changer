@@ -167,6 +167,8 @@ public partial class App : Application
         // Order matters: close the old window first (ViewModel.Stop), then show the new one (ViewModel.Start)
         // – otherwise Stop would halt the timers that were just started.
         Window? old = _window;
+        // The taskbar bar has no chips – a filter left active would hide workspaces with no way to undo it.
+        _viewModel?.ClearAttentionFilter();
         _window = CreateWindow();
         old?.Close();
         _window.Show();

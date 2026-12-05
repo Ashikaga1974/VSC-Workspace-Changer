@@ -18,6 +18,11 @@ with a click.
   and its context menu can **open all** workspaces of the group at once (already
   open ones are skipped) or **bring all** open ones **to the front**
 - **Per-workspace overrides**: custom name, sort order, hide
+- **Pending-work filter**: when workspaces have uncommitted changes or unpushed
+  commits, small chips above the footer show how many (e.g. *2 uncommitted*,
+  *↑ 1 unpushed*). Clicking a chip filters the list to those workspaces; clicking
+  it again shows everything. Upright widget only. "Unpushed" relies on the branch's
+  upstream, so a branch that was never pushed is not counted
 - **Quick actions** (right-click → *Open in*): open a terminal in the workspace,
   show it in Explorer, open the repository's web page (from `remote.origin.url`;
   GitHub, GitLab, Gitea, Bitbucket, Azure DevOps …) or copy its path. The folder
