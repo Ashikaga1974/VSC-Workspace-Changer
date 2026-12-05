@@ -3,8 +3,8 @@
 # Hebt die SemVer-Version an, committet die Änderung und setzt einen Tag.
 #
 # Liest <Version> aus der App-.csproj (einzige Quelle der Wahrheit), erhöht den
-# gewählten Teil, schreibt sie zurück, committet nur diese Datei und setzt den
-# Tag vX.Y.Z. Der Push bleibt bewusst manuell.
+# gewählten Teil, schreibt sie zurück – ebenso meta.appVersion der Sprachkataloge –,
+# committet nur diese Dateien und setzt den Tag vX.Y.Z. Der Push bleibt bewusst manuell.
 #
 # Verhaltensgleich zu scripts/bump.ps1 (Windows-Pendant).
 #
@@ -31,6 +31,19 @@ if [[ ! -f "$csproj" ]]; then
     echo "Projektdatei nicht gefunden: $csproj" >&2
     exit 1
 fi
+
+# Sprachkataloge tragen die App-Version in meta.appVersion; alle eingebauten (Glob, damit neue Sprachen
+# automatisch mitkommen) plus das Beispiel in docs/.
+shopt -s nullglob
+catalogs=("$repo_root"/src/VSCodeWorkspaceSwitcher.App/Resources/Lang/*.json "$repo_root/docs/example-lang.json")
+shopt -u nullglob
+for catalog in "${catalogs[@]}"; do
+    # Vorab prüfen, damit bei einem Fehler noch nichts verändert ist.
+    if [[ ! -f "$catalog" ]] || ! grep -qE '"appVersion": *"[0-9]+\.[0-9]+\.[0-9]+"' "$catalog"; then
+        echo "Kein \"appVersion\": \"X.Y.Z\"-Eintrag gefunden: $catalog" >&2
+        exit 1
+    fi
+done
 
 # Arbeitsbaum muss sauber sein, damit der Bump-Commit nur die Versionsänderung enthält.
 if [[ -n "$(git -C "$repo_root" status --porcelain)" ]]; then
@@ -69,8 +82,13 @@ fi
 # sed mit festem Muster – greift exakt den <Version>-Eintrag.
 sed -i -E "s|<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>|<Version>$new</Version>|" "$csproj"
 
-# Gezielt nur die .csproj committen (verhindert versehentliches Mitcommitten).
-git -C "$repo_root" commit "$csproj" -m "Bump Version $new"
+# meta.appVersion der Sprachkataloge auf dieselbe Version ziehen.
+for catalog in "${catalogs[@]}"; do
+    sed -i -E "s|(\"appVersion\": *\")[0-9]+\.[0-9]+\.[0-9]+(\")|\1$new\2|" "$catalog"
+done
+
+# Gezielt nur .csproj und Kataloge committen (verhindert versehentliches Mitcommitten).
+git -C "$repo_root" commit "$csproj" "${catalogs[@]}" -m "Bump Version $new"
 git -C "$repo_root" tag "$tag"
 
 echo ""

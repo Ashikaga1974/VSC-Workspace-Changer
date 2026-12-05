@@ -3,7 +3,7 @@
     "culture": "en",
     "name": "English",
     "author": "VSCodeWorkspaceSwitcher",
-    "appVersion": "0.0.12"
+    "appVersion": "0.1.0"
   },
   "strings": {
     "App.Title": "VSCode Workspaces",

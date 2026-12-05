@@ -5,8 +5,8 @@
 
 .DESCRIPTION
     Liest <Version> aus der App-.csproj (einzige Quelle der Wahrheit), erhöht den
-    gewählten Teil, schreibt sie zurück, committet nur diese Datei und setzt den
-    Tag vX.Y.Z. Der Push bleibt bewusst manuell.
+    gewählten Teil, schreibt sie zurück – ebenso meta.appVersion der Sprachkataloge –,
+    committet nur diese Dateien und setzt den Tag vX.Y.Z. Der Push bleibt bewusst manuell.
 
 .PARAMETER Part
     Welcher Versionsteil erhöht wird: patch (Standard), minor oder major.
@@ -30,6 +30,18 @@ $csproj = Join-Path $repoRoot 'src/VSCodeWorkspaceSwitcher.App/VSCodeWorkspaceSw
 
 if (-not (Test-Path $csproj)) {
     throw "Projektdatei nicht gefunden: $csproj"
+}
+
+# Sprachkataloge tragen die App-Version in meta.appVersion; alle eingebauten (damit neue Sprachen
+# automatisch mitkommen) plus das Beispiel in docs/.
+$catalogPattern = '"appVersion":\s*"\d+\.\d+\.\d+"'
+$catalogs = @(Get-ChildItem (Join-Path $repoRoot 'src/VSCodeWorkspaceSwitcher.App/Resources/Lang') -Filter '*.json' |
+    Select-Object -ExpandProperty FullName) + (Join-Path $repoRoot 'docs/example-lang.json')
+foreach ($catalog in $catalogs) {
+    # Vorab prüfen, damit bei einem Fehler noch nichts verändert ist.
+    if (-not (Test-Path $catalog) -or -not ((Get-Content $catalog -Raw) -match $catalogPattern)) {
+        throw "Kein `"appVersion`": `"X.Y.Z`"-Eintrag gefunden: $catalog"
+    }
 }
 
 # Arbeitsbaum muss sauber sein, damit der Bump-Commit nur die Versionsänderung enthält.
@@ -68,8 +80,15 @@ if ($existing) {
 $updated = $content -replace '<Version>\d+\.\d+\.\d+</Version>', "<Version>$new</Version>"
 Set-Content -Path $csproj -Value $updated -NoNewline -Encoding utf8
 
-# Gezielt nur die .csproj committen (verhindert versehentliches Mitcommitten).
-git commit $csproj -m "Bump Version $new"
+# meta.appVersion der Sprachkataloge auf dieselbe Version ziehen.
+foreach ($catalog in $catalogs) {
+    $catalogContent = Get-Content $catalog -Raw
+    $catalogUpdated = $catalogContent -replace '("appVersion":\s*")\d+\.\d+\.\d+(")', "`${1}$new`${2}"
+    Set-Content -Path $catalog -Value $catalogUpdated -NoNewline -Encoding utf8
+}
+
+# Gezielt nur .csproj und Kataloge committen (verhindert versehentliches Mitcommitten).
+git commit $csproj @catalogs -m "Bump Version $new"
 git tag $tag
 
 Write-Host ""

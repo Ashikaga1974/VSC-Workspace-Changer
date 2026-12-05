@@ -3,7 +3,7 @@
     "culture": "fr",
     "name": "Français",
     "author": "your name (optional)",
-    "appVersion": "0.0.12"
+    "appVersion": "0.1.0"
   },
   "strings": {
     "App.Title": "Espaces de travail VSCode",
