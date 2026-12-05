@@ -63,7 +63,7 @@ public partial class App : Application
         var gitReader = new GitStatusReader();
 
         _viewModel = new MainViewModel(
-            scanner, detector, activator, launcher, gitReader, new TerminalLauncher(), new GitRemoteReader(),
+            scanner, detector, activator, launcher, gitReader, new TerminalLauncher(), new GitRemoteReader(), new GitSyncRunner(),
             _settings, _settingsStore);
         _window = CreateWindow();
         _window.Show();

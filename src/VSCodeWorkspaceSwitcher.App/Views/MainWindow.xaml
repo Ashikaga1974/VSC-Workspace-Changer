@@ -604,6 +604,12 @@
                                                   Visibility="{Binding IsPinned, Converter={StaticResource InvBoolToVis}}" />
                                         <MenuItem Header="{loc:T Ctx.Unpin}" Click="OnMenuUnpin"
                                                   Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}" />
+                                        <!-- Git sync: only for workspaces in a repository; Pull only with ↓ > 0 -->
+                                        <Separator Visibility="{Binding HasRepository, Converter={StaticResource BoolToVis}}" />
+                                        <MenuItem Header="{loc:T Ctx.Fetch}" Click="OnMenuFetch" IsEnabled="{Binding CanFetch}"
+                                                  Visibility="{Binding HasRepository, Converter={StaticResource BoolToVis}}" />
+                                        <MenuItem Header="{loc:T Ctx.Pull}" Click="OnMenuPull" IsEnabled="{Binding CanPull}"
+                                                  Visibility="{Binding HasRepository, Converter={StaticResource BoolToVis}}" />
                                         <Separator />
                                         <!-- The submenu is filled dynamically with the existing groups on open;
                                              the placeholder makes WPF treat the entry as a submenu. -->
@@ -702,14 +708,17 @@
                                                     <TextBlock Text="{Binding Ahead}" FontSize="10"
                                                                Foreground="{DynamicResource TextSecondary}" />
                                                 </StackPanel>
+                                                <!-- ↓ is clickable: pulls the incoming commits (fast-forward only). The
+                                                     handler marks the click handled, so the tile does not open. -->
                                                 <StackPanel Orientation="Horizontal" Margin="4,0,0,0"
-                                                            VerticalAlignment="Center"
+                                                            VerticalAlignment="Center" Cursor="Hand" Background="Transparent"
                                                             Visibility="{Binding HasBehind, Converter={StaticResource BoolToVis}}"
-                                                            ToolTip="{loc:T Main.Tooltip.CommitsBehind}">
+                                                            ToolTip="{loc:T Main.Tooltip.PullBehind}"
+                                                            MouseLeftButtonUp="OnBehindBadgeClick">
                                                     <TextBlock Text="&#x2193;" FontSize="10"
-                                                               Foreground="{DynamicResource TextSecondary}" />
-                                                    <TextBlock Text="{Binding Behind}" FontSize="10"
-                                                               Foreground="{DynamicResource TextSecondary}" />
+                                                               Foreground="{DynamicResource Accent}" />
+                                                    <TextBlock Text="{Binding Behind}" FontSize="10" TextDecorations="Underline"
+                                                               Foreground="{DynamicResource Accent}" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </StackPanel>
@@ -805,6 +814,25 @@
             <!-- Footer: „Offene Baustellen" chips (only when something is pending), below status + show-hidden
                  toggle + manual refresh -->
             <StackPanel Grid.Row="4">
+            <!-- Fetch/pull result line: stays ~8 s (or while „Alle fetchen" runs), click hides it -->
+            <Border Margin="0,8,0,0" CornerRadius="6" Padding="8,5" Cursor="Hand"
+                    Visibility="{Binding HasSyncMessage, Converter={StaticResource BoolToVis}}">
+                <Border.InputBindings>
+                    <MouseBinding MouseAction="LeftClick" Command="{Binding DismissSyncMessageCommand}" />
+                </Border.InputBindings>
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="#2622A55B" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SyncMessageIsWarning}" Value="True">
+                                <Setter Property="Background" Value="#38F5B800" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding SyncMessage}" FontSize="10" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextPrimary}" />
+            </Border>
             <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasAttention, Converter={StaticResource BoolToVis}}">
                 <ToggleButton Style="{StaticResource IconToggleButton}" Height="22" Margin="0,0,6,0" FontSize="10"
                               IsChecked="{Binding IsUncommittedFilterActive}"
@@ -829,6 +857,11 @@
                     <ToggleButton Style="{StaticResource IconToggleButton}" IsChecked="{Binding ShowHidden}"
                                   Width="26" Height="26" FontSize="12" Content="&#x1F441;" Margin="0,0,6,0"
                                   ToolTip="{loc:T Main.Tooltip.ToggleHidden}" />
+                    <!-- Fetch all repositories once (never with a login window) -->
+                    <Button Style="{StaticResource IconButton}" Content="&#x2913;" Command="{Binding FetchAllCommand}"
+                            Width="26" Height="26" FontSize="12" Margin="0,0,6,0"
+                            IsEnabled="{Binding CanFetchAll}"
+                            ToolTip="{loc:T Main.Tooltip.FetchAll}" />
                     <Button Style="{StaticResource IconButton}" Content="&#x21BB;" Command="{Binding RefreshCommand}"
                             Width="26" Height="26" FontSize="12"
                             ToolTip="{loc:T Main.Tooltip.RefreshWorkspaces}" />

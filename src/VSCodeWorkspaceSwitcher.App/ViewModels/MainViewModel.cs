@@ -34,6 +34,13 @@ public sealed class MainViewModel : ObservableObject
     private readonly GitStatusReader _gitReader;
     private readonly TerminalLauncher _terminalLauncher;
     private readonly GitRemoteReader _remoteReader;
+    private readonly GitSyncRunner _syncRunner;
+
+    // Keeps a fetch/pull message visible long enough to read; the status line is overwritten every few seconds.
+    private readonly DispatcherTimer _syncMessageTimer = new() { Interval = TimeSpan.FromSeconds(8) };
+
+    /// <summary>„Alle fetchen" runs at most this many git processes at once (network/CPU friendly).</summary>
+    private const int FetchAllParallelism = 4;
     private readonly AppSettings _settings;
     private readonly AppSettingsStore _settingsStore;
     private readonly DispatcherTimer _timer;
@@ -83,6 +90,7 @@ public sealed class MainViewModel : ObservableObject
         GitStatusReader gitReader,
         TerminalLauncher terminalLauncher,
         GitRemoteReader remoteReader,
+        GitSyncRunner syncRunner,
         AppSettings settings,
         AppSettingsStore settingsStore)
     {
@@ -93,6 +101,7 @@ public sealed class MainViewModel : ObservableObject
         _gitReader = gitReader;
         _terminalLauncher = terminalLauncher;
         _remoteReader = remoteReader;
+        _syncRunner = syncRunner;
         _settings = settings;
         _settingsStore = settingsStore;
 
@@ -103,6 +112,9 @@ public sealed class MainViewModel : ObservableObject
         OpenEmptyWindowCommand = new RelayCommand(OpenEmptyWindow);
         RefreshCommand = new RelayCommand(RescanWorkspaces);
         ToggleShowHiddenCommand = new RelayCommand(() => ShowHidden = !ShowHidden);
+        FetchAllCommand = new RelayCommand(() => _ = FetchAllAsync());
+        DismissSyncMessageCommand = new RelayCommand(ClearSyncMessage);
+        _syncMessageTimer.Tick += (_, _) => ClearSyncMessage();
 
         _timer = new DispatcherTimer
         {
@@ -163,6 +175,12 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Toggles the display of hidden workspaces.</summary>
     public ICommand ToggleShowHiddenCommand { get; }
+
+    /// <summary>Fetches all non-hidden repositories once, without login prompts.</summary>
+    public ICommand FetchAllCommand { get; }
+
+    /// <summary>Hides the fetch/pull message line (click on it).</summary>
+    public ICommand DismissSyncMessageCommand { get; }
 
     /// <summary>
     /// Free text of the quick search. Non-empty restricts the list to fuzzy matches (name/display name) and
@@ -986,6 +1004,233 @@ public sealed class MainViewModel : ObservableObject
         {
             StatusText = Loc.T("Status.OpenFailed", ex.Message);
         }
+    }
+
+    // --- Git sync (Fetch / Pull / Alle fetchen) ---
+
+    private string _syncMessage = string.Empty;
+    private bool _syncMessageIsWarning;
+    private bool _isFetchingAll;
+
+    /// <summary>Result line of the last fetch/pull; empty = line hidden.</summary>
+    public string SyncMessage
+    {
+        get => _syncMessage;
+        private set
+        {
+            if (SetProperty(ref _syncMessage, value))
+            {
+                OnPropertyChanged(nameof(HasSyncMessage));
+            }
+        }
+    }
+
+    /// <summary>Whether the message line is shown.</summary>
+    public bool HasSyncMessage => _syncMessage.Length > 0;
+
+    /// <summary>Whether the message reports a problem (tinted as warning instead of success).</summary>
+    public bool SyncMessageIsWarning
+    {
+        get => _syncMessageIsWarning;
+        private set => SetProperty(ref _syncMessageIsWarning, value);
+    }
+
+    /// <summary>Whether „Alle fetchen" is running (button disabled meanwhile).</summary>
+    public bool IsFetchingAll
+    {
+        get => _isFetchingAll;
+        private set
+        {
+            if (SetProperty(ref _isFetchingAll, value))
+            {
+                OnPropertyChanged(nameof(CanFetchAll));
+            }
+        }
+    }
+
+    /// <summary>Whether the „Alle fetchen" button is enabled.</summary>
+    public bool CanFetchAll => !_isFetchingAll;
+
+    /// <summary>Fetches the workspace's repository. A login window of the credential manager is allowed.</summary>
+    public Task FetchAsync(WorkspaceItemViewModel item) =>
+        RunSyncAsync(item, repo => _syncRunner.Fetch(repo, interactive: true));
+
+    /// <summary>
+    /// Fast-forwards the workspace's branch (only when ↓ &gt; 0, the working tree is clean and no merge is
+    /// needed). A login window of the credential manager is allowed.
+    /// </summary>
+    public Task PullAsync(WorkspaceItemViewModel item) =>
+        item.CanPull ? RunSyncAsync(item, repo => _syncRunner.Pull(repo, interactive: true)) : Task.CompletedTask;
+
+    /// <summary>
+    /// Runs a fetch/pull in the background, marks all tiles of the same repository as busy (several workspace
+    /// files can share one repository), then re-reads the git state and reports the result.
+    /// </summary>
+    private async Task RunSyncAsync(WorkspaceItemViewModel item, Func<string, GitSyncResult> operation)
+    {
+        if (item.RepositoryPath is not string repo || item.IsSyncing)
+        {
+            return;
+        }
+
+        List<WorkspaceItemViewModel> sameRepo = ItemsOfRepository(repo);
+        SetSyncing(sameRepo, true);
+        try
+        {
+            GitSyncResult result = await Task.Run(() => operation(repo));
+            await RefreshRepositoriesAsync([repo]);
+
+            // A rescan during the sync replaces tile instances – describe with the current one (fresh ↓ count).
+            WorkspaceItemViewModel current = _allWorkspaces.FirstOrDefault(w =>
+                string.Equals(w.FilePath, item.FilePath, StringComparison.OrdinalIgnoreCase)) ?? item;
+            ShowSyncMessage(DescribeSyncResult(current, result), warning: !result.IsSuccess);
+        }
+        finally
+        {
+            SetSyncing(sameRepo, false);
+        }
+    }
+
+    /// <summary>
+    /// Fetches every non-hidden repository once (independent of search and chip filter), at most
+    /// <see cref="FetchAllParallelism"/> at a time and never with a login window – repositories that need a login
+    /// are listed in the result instead.
+    /// </summary>
+    public async Task FetchAllAsync()
+    {
+        if (_isFetchingAll)
+        {
+            return;
+        }
+
+        Dictionary<string, WorkspaceItemViewModel> reposWithName = _allWorkspaces
+            .Where(item => !item.IsHidden && item.RepositoryPath is not null)
+            .GroupBy(item => item.RepositoryPath!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        if (reposWithName.Count == 0)
+        {
+            ShowSyncMessage(Loc.T("Sync.NoRepositories"), warning: false);
+            return;
+        }
+
+        IsFetchingAll = true;
+        List<WorkspaceItemViewModel> busy = reposWithName.Keys.SelectMany(ItemsOfRepository).ToList();
+        SetSyncing(busy, true);
+        ShowSyncMessage(Loc.T("Sync.FetchingAll", reposWithName.Count), warning: false, sticky: true);
+
+        try
+        {
+            var results = new System.Collections.Concurrent.ConcurrentDictionary<string, GitSyncResult>(StringComparer.OrdinalIgnoreCase);
+            await Task.Run(() => Parallel.ForEachAsync(
+                reposWithName.Keys,
+                new ParallelOptions { MaxDegreeOfParallelism = FetchAllParallelism },
+                (repo, _) =>
+                {
+                    results[repo] = _syncRunner.Fetch(repo, interactive: false);
+                    return ValueTask.CompletedTask;
+                }));
+
+            await RefreshRepositoriesAsync(reposWithName.Keys.ToList());
+
+            List<(string Name, GitSyncResult Result)> named = results
+                .Select(r => (reposWithName[r.Key].DisplayName, r.Value))
+                .ToList();
+            ShowSyncMessage(DescribeFetchAll(named), warning: named.Any(n => !n.Result.IsSuccess));
+        }
+        finally
+        {
+            SetSyncing(busy, false);
+            IsFetchingAll = false;
+        }
+    }
+
+    /// <summary>Current tiles that belong to the repository.</summary>
+    private List<WorkspaceItemViewModel> ItemsOfRepository(string repo) =>
+        _allWorkspaces
+            .Where(item => string.Equals(item.RepositoryPath, repo, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    private static void SetSyncing(IEnumerable<WorkspaceItemViewModel> items, bool syncing)
+    {
+        foreach (WorkspaceItemViewModel item in items)
+        {
+            item.IsSyncing = syncing;
+        }
+    }
+
+    /// <summary>
+    /// Re-reads branch/dirty/ahead/behind of the given repositories and applies it to their current tiles (a
+    /// rescan during the sync may have replaced the tile instances – they are looked up again here).
+    /// </summary>
+    private async Task RefreshRepositoriesAsync(IReadOnlyList<string> repos)
+    {
+        List<(string Repo, GitStatus? Status)> statuses = await Task.Run(() =>
+            repos.Select(repo => (repo, _gitReader.Read(repo))).ToList());
+
+        foreach ((string repo, GitStatus? status) in statuses)
+        {
+            foreach (WorkspaceItemViewModel item in ItemsOfRepository(repo))
+            {
+                item.GitBranch = status?.Branch;
+                item.IsDirty = status?.IsDirty ?? false;
+                item.Ahead = status?.Ahead ?? 0;
+                item.Behind = status?.Behind ?? 0;
+            }
+        }
+
+        RefreshAttention();
+    }
+
+    /// <summary>Localized one-line result for a single workspace.</summary>
+    internal static string DescribeSyncResult(WorkspaceItemViewModel item, GitSyncResult result) => result.Outcome switch
+    {
+        // After a fetch the fresh ↓ count is the interesting part.
+        GitSyncOutcome.Fetched when item.Behind > 0 => Loc.T("Sync.Fetched.Behind", item.DisplayName, item.Behind),
+        GitSyncOutcome.Fetched => Loc.T("Sync.Fetched.Current", item.DisplayName),
+        GitSyncOutcome.Pulled => Loc.T("Sync.Pulled", item.DisplayName, result.Commits),
+        GitSyncOutcome.Failed => Loc.T("Sync.Failed", item.DisplayName, result.Detail ?? string.Empty),
+        GitSyncOutcome.GitUnavailable => Loc.T("Sync.GitUnavailable"),
+        _ => Loc.T($"Sync.{result.Outcome}", item.DisplayName),
+    };
+
+    /// <summary>
+    /// Summary of „Alle fetchen": how many succeeded, then one segment per problem kind with the affected
+    /// workspaces (e.g. „Anmeldung nötig: api, web").
+    /// </summary>
+    internal static string DescribeFetchAll(IReadOnlyList<(string Name, GitSyncResult Result)> results)
+    {
+        int ok = results.Count(r => r.Result.IsSuccess);
+        var parts = new List<string> { Loc.T("Sync.FetchAllDone", ok, results.Count) };
+
+        foreach (IGrouping<GitSyncOutcome, (string Name, GitSyncResult Result)> problem in results
+            .Where(r => !r.Result.IsSuccess)
+            .GroupBy(r => r.Result.Outcome)
+            .OrderBy(g => g.Key))
+        {
+            string names = string.Join(", ", problem.Select(p => p.Name).Order(StringComparer.CurrentCultureIgnoreCase));
+            parts.Add($"{Loc.T($"Sync.Short.{problem.Key}")}: {names}");
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Shows the message line; non-sticky messages disappear after the timer interval.</summary>
+    private void ShowSyncMessage(string message, bool warning, bool sticky = false)
+    {
+        _syncMessageTimer.Stop();
+        SyncMessageIsWarning = warning;
+        SyncMessage = message;
+        if (!sticky)
+        {
+            _syncMessageTimer.Start();
+        }
+    }
+
+    private void ClearSyncMessage()
+    {
+        _syncMessageTimer.Stop();
+        SyncMessage = string.Empty;
     }
 
     private WorkspaceOverride? GetOverride(string filePath) =>

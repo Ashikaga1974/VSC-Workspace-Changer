@@ -23,6 +23,21 @@ with a click.
   and its context menu can **open all** workspaces of the group at once (already
   open ones are skipped) or **bring all** open ones **to the front**
 - **Per-workspace overrides**: custom name, sort order, hide
+- **Git fetch & pull** (works with any host – GitHub, GitLab, self-hosted – since it
+  only uses the git CLI and your existing credential setup):
+  - Right-click a tile → **Fetch**, or **Pull** (enabled when the tile shows ↓).
+  - Click the **↓ N** on a tile to pull those commits.
+  - The **⤓** button in the footer fetches all non-hidden repositories at once.
+  - Pull is always fast-forward only (`git pull --ff-only --no-rebase`, also when
+    `pull.rebase` is configured) and only runs on a clean working tree – untracked
+    files count as changes. Diverged branches are reported, never merged or rebased.
+  - A single fetch/pull may show your credential manager's login window; *fetch all*
+    never does and lists repositories that need a login instead.
+  - SSH: if you configured nothing yourself (`GIT_SSH`, `GIT_SSH_COMMAND`,
+    `core.sshCommand`), the app runs ssh in batch mode so it never waits for a hidden
+    passphrase prompt. Keys with a passphrase therefore need a running ssh-agent that
+    GUI apps can reach; a server's host key must have been confirmed once in a terminal.
+  - There is no background fetch – network access happens only when you click.
 - **Pending-work filter**: when workspaces have uncommitted changes or unpushed
   commits, small chips above the footer show how many (e.g. *2 uncommitted*,
   *↑ 1 unpushed*). Clicking a chip filters the list to those workspaces; clicking

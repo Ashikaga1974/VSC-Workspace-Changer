@@ -740,6 +740,20 @@ public partial class MainWindow : Window, ISwitcherWindow
 
     private void OnMenuPin(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.PinWorkspace);
 
+    private void OnMenuFetch(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, item => _ = _viewModel.FetchAsync(item));
+
+    private void OnMenuPull(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, item => _ = _viewModel.PullAsync(item));
+
+    /// <summary>Click on the ↓ badge pulls; handled so the tile's own click (open workspace) does not fire.</summary>
+    private void OnBehindBadgeClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (!_isDragging)
+        {
+            WithWorkspaceItem(sender, item => _ = _viewModel.PullAsync(item));
+        }
+    }
+
     private void OnMenuUnpin(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.UnpinWorkspace);
 
     private void OnMenuRename(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.BeginRename);

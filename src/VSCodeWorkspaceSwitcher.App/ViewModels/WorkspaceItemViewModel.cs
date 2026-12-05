@@ -22,6 +22,7 @@ public sealed class WorkspaceItemViewModel : ObservableObject
     private bool _isDirty;
     private int _ahead;
     private int _behind;
+    private bool _isSyncing;
     private Brush _colorBrush;
     private string _editName = string.Empty;
     private string? _groupId;
@@ -175,9 +176,33 @@ public sealed class WorkspaceItemViewModel : ObservableObject
             if (SetProperty(ref _behind, value))
             {
                 OnPropertyChanged(nameof(HasBehind));
+                OnPropertyChanged(nameof(CanPull));
             }
         }
     }
+
+    /// <summary>Whether the workspace belongs to a git repository (controls the Fetch/Pull menu entries).</summary>
+    public bool HasRepository => RepositoryPath is not null;
+
+    /// <summary>Whether a fetch or pull is currently running for this workspace's repository.</summary>
+    public bool IsSyncing
+    {
+        get => _isSyncing;
+        set
+        {
+            if (SetProperty(ref _isSyncing, value))
+            {
+                OnPropertyChanged(nameof(CanFetch));
+                OnPropertyChanged(nameof(CanPull));
+            }
+        }
+    }
+
+    /// <summary>Whether „Fetch" is available: a repository and no sync running.</summary>
+    public bool CanFetch => HasRepository && !_isSyncing;
+
+    /// <summary>Whether „Pull" is available: known incoming commits (↓ &gt; 0) and no sync running.</summary>
+    public bool CanPull => HasRepository && _behind > 0 && !_isSyncing;
 
     /// <summary>Whether the branch is ahead of the upstream (controls the ↑ display).</summary>
     public bool HasAhead => _ahead > 0;
