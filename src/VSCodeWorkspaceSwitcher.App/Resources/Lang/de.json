@@ -41,6 +41,7 @@
     "Status.OpenFailed": "Öffnen fehlgeschlagen: {0}",
     "Status.ActionFailed": "Aktion fehlgeschlagen: {0}",
     "Status.PathCopied": "Pfad kopiert: {0}",
+    "Status.OpenAllFailed": "{0} von {1} Workspaces nicht geöffnet: {2}",
 
     "Launch.Error.EmptyPath": "der Workspace-Pfad ist leer",
     "Launch.Error.InvalidCharacters": "der Workspace-Pfad enthält unzulässige Zeichen",
@@ -53,6 +54,9 @@
     "Group.Rename": "Gruppe umbenennen…",
     "Group.Dissolve": "Gruppe auflösen",
     "Group.Ungrouped": "Ohne Gruppe",
+    "Group.OpenAll": "Alle öffnen",
+    "Group.OpenAll.Closed": "Alle öffnen ({0} geschlossen)",
+    "Group.BringToFront": "Alle nach vorn holen",
 
     "Ctx.Open": "Öffnen",
     "Ctx.OpenIn": "Öffnen in",

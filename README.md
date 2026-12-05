@@ -14,7 +14,9 @@ with a click.
 ## Features
 
 - **Workspace scan** across multiple root directories with configurable depth
-- **Groups** to organize workspaces by topic
+- **Groups** to organize workspaces by topic; the group header shows *open / total*
+  and its context menu can **open all** workspaces of the group at once (already
+  open ones are skipped) or **bring all** open ones **to the front**
 - **Per-workspace overrides**: custom name, sort order, hide
 - **Quick actions** (right-click → *Open in*): open a terminal in the workspace,
   show it in Explorer, open the repository's web page (from `remote.origin.url`;

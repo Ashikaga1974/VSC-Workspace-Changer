@@ -13,6 +13,7 @@ public sealed class WorkspaceGroupViewModel : ObservableObject
     private string _displayName;
     private bool _isExpanded;
     private bool _hasRunning;
+    private int _runningCount;
 
     /// <summary>
     /// Creates the group VM. <paramref name="id"/> is null for the „Ohne Gruppe" collection section.
@@ -52,6 +53,16 @@ public sealed class WorkspaceGroupViewModel : ObservableObject
     {
         get => _hasRunning;
         set => SetProperty(ref _hasRunning, value);
+    }
+
+    /// <summary>
+    /// Number of open workspaces among the tiles currently listed in this section. Shown as „open / total"
+    /// next to the section's item count, so both numbers refer to the same (visible) tiles.
+    /// </summary>
+    public int RunningCount
+    {
+        get => _runningCount;
+        set => SetProperty(ref _runningCount, value);
     }
 
     /// <summary>

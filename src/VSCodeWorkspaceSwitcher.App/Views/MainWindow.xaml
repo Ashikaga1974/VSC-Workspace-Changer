@@ -483,7 +483,13 @@
                                                                         Background="{TemplateBinding Background}"
                                                                         BorderBrush="{DynamicResource CardBorder}" BorderThickness="1">
                                                                     <Border.ContextMenu>
-                                                                        <ContextMenu>
+                                                                        <!-- Opened: labels/enabled state of the group actions are computed on open -->
+                                                                        <ContextMenu Opened="OnGroupMenuOpened">
+                                                                            <MenuItem Tag="OpenAll" Header="{loc:T Group.OpenAll}" Click="OnGroupOpenAll"
+                                                                                      Visibility="{Binding Name.IsUngrouped, Converter={StaticResource InvBoolToVis}}" />
+                                                                            <MenuItem Tag="BringToFront" Header="{loc:T Group.BringToFront}" Click="OnGroupBringToFront"
+                                                                                      Visibility="{Binding Name.IsUngrouped, Converter={StaticResource InvBoolToVis}}" />
+                                                                            <Separator Visibility="{Binding Name.IsUngrouped, Converter={StaticResource InvBoolToVis}}" />
                                                                             <MenuItem Header="{loc:T Group.Rename}" Click="OnGroupRename"
                                                                                       Visibility="{Binding Name.IsUngrouped, Converter={StaticResource InvBoolToVis}}" />
                                                                             <MenuItem Header="{loc:T Group.Dissolve}" Click="OnGroupDelete"
@@ -519,9 +525,17 @@
                                                                                  VerticalAlignment="Center"
                                                                                  Fill="{DynamicResource RunningIndicator}"
                                                                                  Visibility="{Binding Name.HasRunning, Converter={StaticResource BoolToVis}}" />
-                                                                        <TextBlock Grid.Column="4" Text="{Binding ItemCount}"
+                                                                        <!-- „open / total" of the listed tiles -->
+                                                                        <TextBlock Grid.Column="4"
                                                                                    FontSize="10" VerticalAlignment="Center" Margin="6,0,2,0"
-                                                                                   Foreground="{DynamicResource TextSecondary}" />
+                                                                                   Foreground="{DynamicResource TextSecondary}">
+                                                                            <TextBlock.Text>
+                                                                                <MultiBinding StringFormat="{}{0} / {1}">
+                                                                                    <Binding Path="Name.RunningCount" />
+                                                                                    <Binding Path="ItemCount" />
+                                                                                </MultiBinding>
+                                                                            </TextBlock.Text>
+                                                                        </TextBlock>
                                                                     </Grid>
                                                                 </Border>
                                                                 <ControlTemplate.Triggers>

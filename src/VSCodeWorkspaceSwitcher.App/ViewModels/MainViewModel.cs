@@ -893,6 +893,93 @@ public sealed class MainViewModel : ObservableObject
                 GroupVmFor(item.GroupId).HasRunning = true;
             }
         }
+
+        UpdateGroupRunningCounts();
+    }
+
+    /// <summary>
+    /// Counts the open workspaces per section over the listed tiles only (<see cref="Workspaces"/>), matching
+    /// the section's item count which also covers only the listed tiles (search, hidden ones).
+    /// </summary>
+    private void UpdateGroupRunningCounts()
+    {
+        Dictionary<WorkspaceGroupViewModel, int> counts = Workspaces
+            .Where(item => item.IsRunning)
+            .GroupBy(item => GroupVmFor(item.GroupId))
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        foreach (WorkspaceGroupViewModel vm in _groupVmById.Values.Append(_ungrouped))
+        {
+            vm.RunningCount = counts.GetValueOrDefault(vm);
+        }
+    }
+
+    // --- Group actions („Alle öffnen", „Alle nach vorn holen") ---
+
+    /// <summary>
+    /// Non-hidden workspaces of the group in display order (favorites, then open ones). Independent of the
+    /// search, so a group action always covers the whole group.
+    /// </summary>
+    private List<WorkspaceItemViewModel> GroupMembers(WorkspaceGroupViewModel group) =>
+        _allWorkspaces
+            .Where(item => !item.IsHidden && group.Id is not null
+                && string.Equals(item.GroupId, group.Id, StringComparison.Ordinal))
+            .OrderBy(DisplayRank)
+            .ToList();
+
+    /// <summary>Number of workspaces of the group that are not open yet.</summary>
+    public int CountClosedInGroup(WorkspaceGroupViewModel group) => GroupMembers(group).Count(item => !item.IsRunning);
+
+    /// <summary>Number of open workspaces of the group.</summary>
+    public int CountRunningInGroup(WorkspaceGroupViewModel group) => GroupMembers(group).Count(item => item.IsRunning);
+
+    /// <summary>
+    /// Opens every workspace of the group that is not open yet. Open ones are skipped (no duplicate windows,
+    /// no focus jump). Failures are collected and reported once in the status line.
+    /// </summary>
+    public void OpenAllInGroup(WorkspaceGroupViewModel group)
+    {
+        List<WorkspaceItemViewModel> closed = GroupMembers(group).Where(item => !item.IsRunning).ToList();
+        var failures = new List<string>();
+
+        foreach (WorkspaceItemViewModel item in closed)
+        {
+            try
+            {
+                _launcher.OpenWorkspace(item.FilePath);
+            }
+            catch (WorkspaceLaunchException ex)
+            {
+                failures.Add($"{item.DisplayName} ({DescribeLaunchError(ex.Error)})");
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.IOException)
+            {
+                failures.Add($"{item.DisplayName} ({ex.Message})");
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            StatusText = Loc.T("Status.OpenAllFailed", failures.Count, closed.Count, string.Join(", ", failures));
+        }
+    }
+
+    /// <summary>
+    /// Brings the windows of all open workspaces of the group to the front; the first in display order gets
+    /// the focus.
+    /// </summary>
+    public void BringGroupToFront(WorkspaceGroupViewModel group)
+    {
+        IReadOnlyList<VSCodeWindow> windows = _detector.GetOpenWindows();
+
+        // Match on the original name (= window rootName), as in OpenWorkspace.
+        List<IntPtr> handles = GroupMembers(group)
+            .Select(item => windows.FirstOrDefault(w => string.Equals(w.RootName, item.Name, StringComparison.OrdinalIgnoreCase)))
+            .OfType<VSCodeWindow>()
+            .Select(w => w.Handle)
+            .ToList();
+
+        _activator.ActivateAll(handles);
     }
 
     /// <summary>Sort key of a workspace by group; unassigned ones end up last.</summary>

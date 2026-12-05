@@ -856,6 +856,54 @@ public partial class MainWindow : Window, ISwitcherWindow
         return dissolve;
     }
 
+    /// <summary>
+    /// Updates the group actions when the group header menu opens: „Alle öffnen" names how many are still
+    /// closed, and both entries are disabled when there is nothing to do.
+    /// </summary>
+    private void OnGroupMenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu menu || GroupFrom(menu.PlacementTarget) is not WorkspaceGroupViewModel group
+            || group.IsUngrouped)
+        {
+            return;
+        }
+
+        int closed = _viewModel.CountClosedInGroup(group);
+        int running = _viewModel.CountRunningInGroup(group);
+
+        foreach (MenuItem entry in menu.Items.OfType<MenuItem>())
+        {
+            switch (entry.Tag as string)
+            {
+                case "OpenAll":
+                    entry.Header = closed > 0 ? Loc.T("Group.OpenAll.Closed", closed) : Loc.T("Group.OpenAll");
+                    entry.IsEnabled = closed > 0;
+                    break;
+                case "BringToFront":
+                    entry.IsEnabled = running > 0;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Opens all not yet open workspaces of the group.</summary>
+    private void OnGroupOpenAll(object sender, RoutedEventArgs e)
+    {
+        if (GroupFrom(sender) is WorkspaceGroupViewModel group)
+        {
+            _viewModel.OpenAllInGroup(group);
+        }
+    }
+
+    /// <summary>Brings all open workspaces of the group to the front.</summary>
+    private void OnGroupBringToFront(object sender, RoutedEventArgs e)
+    {
+        if (GroupFrom(sender) is WorkspaceGroupViewModel group)
+        {
+            _viewModel.BringGroupToFront(group);
+        }
+    }
+
     /// <summary>Renames the group from the context menu of the group header.</summary>
     private void OnGroupRename(object sender, RoutedEventArgs e)
     {
