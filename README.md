@@ -38,6 +38,9 @@ with a click.
     passphrase prompt. Keys with a passphrase therefore need a running ssh-agent that
     GUI apps can reach; a server's host key must have been confirmed once in a terminal.
   - There is no background fetch – network access happens only when you click.
+  - **Settings → General → Git**: timeout of a single fetch/pull including a possible
+    login (1–15 min, default 5), timeout per repository of *fetch all* (15–300 s,
+    default 60) and how many repositories *fetch all* fetches at once (1–8, default 4).
 - **Pending-work filter**: when workspaces have uncommitted changes or unpushed
   commits, small chips above the footer show how many (e.g. *2 uncommitted*,
   *↑ 1 unpushed*). Clicking a chip filters the list to those workspaces; clicking

@@ -85,6 +85,23 @@ public sealed class AppSettings
     public TerminalKind Terminal { get; set; } = TerminalKind.WindowsTerminal;
 
     /// <summary>
+    /// Timeout per repository of „fetch all" (seconds; never shows a login window). Read via
+    /// <see cref="GitSyncLimits.FetchAllTimeout"/>, which clamps it to the allowed range.
+    /// </summary>
+    public int FetchAllTimeoutSeconds { get; set; } = 60;
+
+    /// <summary>
+    /// Timeout of a single fetch/pull (minutes; includes the time for a possible login). Read via
+    /// <see cref="GitSyncLimits.SyncTimeout"/>.
+    /// </summary>
+    public int SyncTimeoutMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// How many git processes „fetch all" runs at once. Read via <see cref="GitSyncLimits.FetchAllParallelism"/>.
+    /// </summary>
+    public int FetchAllParallelism { get; set; } = 4;
+
+    /// <summary>
     /// Whether holding a key combination makes the window click-through (mouse events pass to the window
     /// behind it).
     /// </summary>
@@ -222,6 +239,9 @@ public sealed class AppSettings
         DirectoryScanIntervalSeconds = defaults.DirectoryScanIntervalSeconds;
         CompactMode = defaults.CompactMode;
         Terminal = defaults.Terminal;
+        FetchAllTimeoutSeconds = defaults.FetchAllTimeoutSeconds;
+        SyncTimeoutMinutes = defaults.SyncTimeoutMinutes;
+        FetchAllParallelism = defaults.FetchAllParallelism;
         ClickThroughEnabled = defaults.ClickThroughEnabled;
         ClickThroughModifiers = defaults.ClickThroughModifiers;
         ClickThroughKey = defaults.ClickThroughKey;

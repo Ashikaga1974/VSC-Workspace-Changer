@@ -356,6 +356,56 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    // Git sync: the values are read at the start of each fetch/pull, so no apply callback is needed.
+
+    private int _fetchAllTimeoutSeconds;
+
+    /// <summary>Timeout per repository of „Alle fetchen" (seconds).</summary>
+    public int FetchAllTimeoutSeconds
+    {
+        get => _fetchAllTimeoutSeconds;
+        set
+        {
+            if (SetProperty(ref _fetchAllTimeoutSeconds, value) && !_loading)
+            {
+                _settings.FetchAllTimeoutSeconds = value;
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
+    private int _syncTimeoutMinutes;
+
+    /// <summary>Timeout of a single fetch/pull including a possible login (minutes).</summary>
+    public int SyncTimeoutMinutes
+    {
+        get => _syncTimeoutMinutes;
+        set
+        {
+            if (SetProperty(ref _syncTimeoutMinutes, value) && !_loading)
+            {
+                _settings.SyncTimeoutMinutes = value;
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
+    private int _fetchAllParallelism;
+
+    /// <summary>Number of repositories „Alle fetchen" fetches at once.</summary>
+    public int FetchAllParallelism
+    {
+        get => _fetchAllParallelism;
+        set
+        {
+            if (SetProperty(ref _fetchAllParallelism, value) && !_loading)
+            {
+                _settings.FetchAllParallelism = value;
+                _settingsStore.Save(_settings);
+            }
+        }
+    }
+
     private bool _revealOnCtrlClick;
 
     /// <summary>Whether a system-wide modifier+click reveals the hidden widget at the mouse position.</summary>
@@ -764,6 +814,10 @@ public sealed class SettingsViewModel : ObservableObject
         ScanDepth = _settings.ScanDepth;
         RefreshIntervalSeconds = _settings.RefreshIntervalSeconds;
         DirectoryScanIntervalSeconds = _settings.DirectoryScanIntervalSeconds;
+        // Clamped, so a hand-edited value outside the slider range shows what is actually used.
+        FetchAllTimeoutSeconds = (int)GitSyncLimits.FetchAllTimeout(_settings).TotalSeconds;
+        SyncTimeoutMinutes = (int)GitSyncLimits.SyncTimeout(_settings).TotalMinutes;
+        FetchAllParallelism = GitSyncLimits.FetchAllParallelism(_settings);
         CompactMode = _settings.CompactMode;
         ClickThroughEnabled = _settings.ClickThroughEnabled;
         ClickThroughText = RevealGesture.DescribeKeyCombo(_settings.ClickThroughModifiers, _settings.ClickThroughKey);

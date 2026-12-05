@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:conv="clr-namespace:VSCodeWorkspaceSwitcher.App.Converters"
+        xmlns:cfg="clr-namespace:VSCodeWorkspaceSwitcher.App.Configuration"
         xmlns:loc="clr-namespace:VSCodeWorkspaceSwitcher.App.Localization"
         mc:Ignorable="d"
         Title="{loc:T Settings.Title}"
@@ -607,6 +608,64 @@
                                                     Value="{Binding DirectoryScanIntervalSeconds}" />
                                         </Grid>
                                         <TextBlock Text="{loc:T Settings.DirectoryScan.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card: git fetch/pull limits; bounds come from GitSyncLimits (same clamp as at runtime) -->
+                        <Border Style="{StaticResource SettingsCard}">
+                            <StackPanel>
+                                <Border Style="{StaticResource SettingsCardHead}">
+                                    <DockPanel>
+                                        <TextBlock Text="&#x2913;" Style="{StaticResource SettingsCardIcon}" />
+                                        <TextBlock Text="{loc:T Settings.Group.Git}" Style="{StaticResource SettingsCardTitle}" />
+                                    </DockPanel>
+                                </Border>
+                                <StackPanel Style="{StaticResource SettingsCardBody}">
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.SyncTimeout}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding SyncTimeoutMinutes}" /><Run Text=" min" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="{Binding Source={x:Static cfg:GitSyncLimits.SyncTimeoutMinMinutes}, Mode=OneTime}"
+                                                    Maximum="{Binding Source={x:Static cfg:GitSyncLimits.SyncTimeoutMaxMinutes}, Mode=OneTime}"
+                                                    TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding SyncTimeoutMinutes}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.SyncTimeout.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.FetchAllTimeout}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12">
+                                                <Run Text="{Binding FetchAllTimeoutSeconds}" /><Run Text=" s" />
+                                            </TextBlock>
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="{Binding Source={x:Static cfg:GitSyncLimits.FetchAllTimeoutMinSeconds}, Mode=OneTime}"
+                                                    Maximum="{Binding Source={x:Static cfg:GitSyncLimits.FetchAllTimeoutMaxSeconds}, Mode=OneTime}"
+                                                    TickFrequency="{Binding Source={x:Static cfg:GitSyncLimits.FetchAllTimeoutStepSeconds}, Mode=OneTime}"
+                                                    IsSnapToTickEnabled="True"
+                                                    Value="{Binding FetchAllTimeoutSeconds}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.FetchAllTimeout.Hint}" Style="{StaticResource HintLabel}" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <Grid>
+                                            <TextBlock Text="{loc:T Settings.FetchAllParallelism}" Style="{StaticResource SectionLabel}" />
+                                            <TextBlock HorizontalAlignment="Right" Foreground="{DynamicResource TextSecondary}" FontSize="12"
+                                                       Text="{Binding FetchAllParallelism}" />
+                                            <Slider VerticalAlignment="Bottom" Margin="0,18,0,0"
+                                                    Minimum="{Binding Source={x:Static cfg:GitSyncLimits.FetchAllParallelismMin}, Mode=OneTime}"
+                                                    Maximum="{Binding Source={x:Static cfg:GitSyncLimits.FetchAllParallelismMax}, Mode=OneTime}"
+                                                    TickFrequency="1" IsSnapToTickEnabled="True"
+                                                    Value="{Binding FetchAllParallelism}" />
+                                        </Grid>
+                                        <TextBlock Text="{loc:T Settings.FetchAllParallelism.Hint}" Style="{StaticResource HintLabel}" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>

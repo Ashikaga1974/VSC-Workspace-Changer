@@ -18,12 +18,6 @@ namespace VSCodeWorkspaceSwitcher.Core.Git;
 /// </summary>
 public sealed class GitSyncRunner
 {
-    /// <summary>Limit without a login window: a normal fetch/pull takes seconds.</summary>
-    private static readonly TimeSpan NonInteractiveTimeout = TimeSpan.FromSeconds(60);
-
-    /// <summary>Limit with a possible login window: the user needs time to sign in.</summary>
-    private static readonly TimeSpan InteractiveTimeout = TimeSpan.FromMinutes(5);
-
     private static readonly TimeSpan LocalCommandTimeout = TimeSpan.FromSeconds(15);
 
     private const string BatchModeSshCommand = "ssh -o BatchMode=yes";
@@ -33,9 +27,11 @@ public sealed class GitSyncRunner
 
     /// <summary>Runs „git fetch" with the branch's configured remote (pruning follows the user's git config).</summary>
     /// <param name="interactive">Whether a credential manager may show a login window.</param>
-    public GitSyncResult Fetch(string repositoryPath, bool interactive)
+    /// <param name="timeout">Limit for the network call; the git process tree is killed when it is exceeded.</param>
+    public GitSyncResult Fetch(string repositoryPath, bool interactive, TimeSpan timeout)
     {
-        GitRun run = RunGit(repositoryPath, interactive, Timeout(interactive), "fetch");
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
+        GitRun run = RunGit(repositoryPath, interactive, timeout, "fetch");
         return run.Succeeded ? new GitSyncResult(GitSyncOutcome.Fetched) : Classify(run);
     }
 
@@ -45,8 +41,10 @@ public sealed class GitSyncRunner
     /// --no-rebase" also overrides a configured pull.rebase.
     /// </summary>
     /// <param name="interactive">Whether a credential manager may show a login window.</param>
-    public GitSyncResult Pull(string repositoryPath, bool interactive)
+    /// <param name="timeout">Limit for the network call (the pull); local checks use a short fixed limit.</param>
+    public GitSyncResult Pull(string repositoryPath, bool interactive, TimeSpan timeout)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(timeout, TimeSpan.Zero);
         GitRun status = RunGit(repositoryPath, interactive: false, LocalCommandTimeout, "status", "--porcelain");
         if (!status.Succeeded)
         {
@@ -61,7 +59,7 @@ public sealed class GitSyncRunner
 
         string? before = ReadHead(repositoryPath);
 
-        GitRun pull = RunGit(repositoryPath, interactive, Timeout(interactive), "pull", "--ff-only", "--no-rebase");
+        GitRun pull = RunGit(repositoryPath, interactive, timeout, "pull", "--ff-only", "--no-rebase");
         if (!pull.Succeeded)
         {
             return Classify(pull);
@@ -75,8 +73,6 @@ public sealed class GitSyncRunner
 
         return new GitSyncResult(GitSyncOutcome.Pulled, CountCommits(repositoryPath, before, after));
     }
-
-    private static TimeSpan Timeout(bool interactive) => interactive ? InteractiveTimeout : NonInteractiveTimeout;
 
     private static string? ReadHead(string repositoryPath)
     {

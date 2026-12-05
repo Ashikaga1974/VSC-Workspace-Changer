@@ -38,9 +38,6 @@ public sealed class MainViewModel : ObservableObject
 
     // Keeps a fetch/pull message visible long enough to read; the status line is overwritten every few seconds.
     private readonly DispatcherTimer _syncMessageTimer = new() { Interval = TimeSpan.FromSeconds(8) };
-
-    /// <summary>„Alle fetchen" runs at most this many git processes at once (network/CPU friendly).</summary>
-    private const int FetchAllParallelism = 4;
     private readonly AppSettings _settings;
     private readonly AppSettingsStore _settingsStore;
     private readonly DispatcherTimer _timer;
@@ -1052,15 +1049,27 @@ public sealed class MainViewModel : ObservableObject
     public bool CanFetchAll => !_isFetchingAll;
 
     /// <summary>Fetches the workspace's repository. A login window of the credential manager is allowed.</summary>
-    public Task FetchAsync(WorkspaceItemViewModel item) =>
-        RunSyncAsync(item, repo => _syncRunner.Fetch(repo, interactive: true));
+    public Task FetchAsync(WorkspaceItemViewModel item)
+    {
+        // Read on the UI thread – the settings dialog may change the value while git runs in the background.
+        TimeSpan timeout = GitSyncLimits.SyncTimeout(_settings);
+        return RunSyncAsync(item, repo => _syncRunner.Fetch(repo, interactive: true, timeout));
+    }
 
     /// <summary>
     /// Fast-forwards the workspace's branch (only when ↓ &gt; 0, the working tree is clean and no merge is
     /// needed). A login window of the credential manager is allowed.
     /// </summary>
-    public Task PullAsync(WorkspaceItemViewModel item) =>
-        item.CanPull ? RunSyncAsync(item, repo => _syncRunner.Pull(repo, interactive: true)) : Task.CompletedTask;
+    public Task PullAsync(WorkspaceItemViewModel item)
+    {
+        if (!item.CanPull)
+        {
+            return Task.CompletedTask;
+        }
+
+        TimeSpan timeout = GitSyncLimits.SyncTimeout(_settings);
+        return RunSyncAsync(item, repo => _syncRunner.Pull(repo, interactive: true, timeout));
+    }
 
     /// <summary>
     /// Runs a fetch/pull in the background, marks all tiles of the same repository as busy (several workspace
@@ -1093,8 +1102,8 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// Fetches every non-hidden repository once (independent of search and chip filter), at most
-    /// <see cref="FetchAllParallelism"/> at a time and never with a login window – repositories that need a login
-    /// are listed in the result instead.
+    /// <see cref="GitSyncLimits.FetchAllParallelism"/> at a time and never with a login window – repositories that
+    /// need a login are listed in the result instead.
     /// </summary>
     public async Task FetchAllAsync()
     {
@@ -1119,15 +1128,19 @@ public sealed class MainViewModel : ObservableObject
         SetSyncing(busy, true);
         ShowSyncMessage(Loc.T("Sync.FetchingAll", reposWithName.Count), warning: false, sticky: true);
 
+        // Read on the UI thread – the settings dialog may change the values while the fetches run.
+        TimeSpan timeout = GitSyncLimits.FetchAllTimeout(_settings);
+        int parallelism = GitSyncLimits.FetchAllParallelism(_settings);
+
         try
         {
             var results = new System.Collections.Concurrent.ConcurrentDictionary<string, GitSyncResult>(StringComparer.OrdinalIgnoreCase);
             await Task.Run(() => Parallel.ForEachAsync(
                 reposWithName.Keys,
-                new ParallelOptions { MaxDegreeOfParallelism = FetchAllParallelism },
+                new ParallelOptions { MaxDegreeOfParallelism = parallelism },
                 (repo, _) =>
                 {
-                    results[repo] = _syncRunner.Fetch(repo, interactive: false);
+                    results[repo] = _syncRunner.Fetch(repo, interactive: false, timeout);
                     return ValueTask.CompletedTask;
                 }));
 
