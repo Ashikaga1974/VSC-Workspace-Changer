@@ -60,7 +60,9 @@ public partial class App : Application
         var launcher = new VSCodeLauncher();
         var gitReader = new GitStatusReader();
 
-        _viewModel = new MainViewModel(scanner, detector, activator, launcher, gitReader, _settings, _settingsStore);
+        _viewModel = new MainViewModel(
+            scanner, detector, activator, launcher, gitReader, new TerminalLauncher(), new GitRemoteReader(),
+            _settings, _settingsStore);
         _window = CreateWindow();
         _window.Show();
 

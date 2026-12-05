@@ -582,6 +582,10 @@
                                 <Border.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="{loc:T Ctx.Open}" Click="OnMenuOpen" />
+                                        <!-- Filled on open (QuickActionsMenu); the placeholder makes it a submenu. -->
+                                        <MenuItem Header="{loc:T Ctx.OpenIn}" SubmenuOpened="OnOpenInSubmenuOpened">
+                                            <MenuItem Header="…" />
+                                        </MenuItem>
                                         <MenuItem Header="{loc:T Ctx.Pin}" Click="OnMenuPin"
                                                   Visibility="{Binding IsPinned, Converter={StaticResource InvBoolToVis}}" />
                                         <MenuItem Header="{loc:T Ctx.Unpin}" Click="OnMenuUnpin"

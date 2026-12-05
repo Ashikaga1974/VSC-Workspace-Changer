@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using VSCodeWorkspaceSwitcher.App.Theming;
+using VSCodeWorkspaceSwitcher.Core.Launch;
 
 namespace VSCodeWorkspaceSwitcher.App.Configuration;
 
@@ -76,6 +77,12 @@ public sealed class AppSettings
 
     /// <summary>Whether workspace tiles are rendered in a reduced-height, single-line compact layout.</summary>
     public bool CompactMode { get; set; }
+
+    /// <summary>
+    /// Terminal started by the quick action „open terminal here". When it is not installed, the launcher falls
+    /// back to Windows PowerShell.
+    /// </summary>
+    public TerminalKind Terminal { get; set; } = TerminalKind.WindowsTerminal;
 
     /// <summary>
     /// Whether holding a key combination makes the window click-through (mouse events pass to the window
@@ -205,6 +212,7 @@ public sealed class AppSettings
         RefreshIntervalSeconds = defaults.RefreshIntervalSeconds;
         DirectoryScanIntervalSeconds = defaults.DirectoryScanIntervalSeconds;
         CompactMode = defaults.CompactMode;
+        Terminal = defaults.Terminal;
         ClickThroughEnabled = defaults.ClickThroughEnabled;
         ClickThroughModifiers = defaults.ClickThroughModifiers;
         ClickThroughKey = defaults.ClickThroughKey;

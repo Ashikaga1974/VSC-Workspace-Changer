@@ -14,10 +14,20 @@ public enum WorkspaceLaunchError
 
     /// <summary>No file exists at the supplied workspace path.</summary>
     FileNotFound,
+
+    /// <summary>The folder a quick action should work in does not exist.</summary>
+    FolderNotFound,
+
+    /// <summary>Neither the chosen terminal nor the fallback terminal could be found.</summary>
+    TerminalNotFound,
+
+    /// <summary>The URL to open is not an absolute http/https address.</summary>
+    InvalidUrl,
 }
 
 /// <summary>
-/// Thrown by <see cref="VSCodeLauncher"/> when a workspace cannot be opened for a caller-correctable reason.
+/// Thrown by <see cref="VSCodeLauncher"/> and the quick-action launchers (<see cref="TerminalLauncher"/>,
+/// <see cref="ShellLauncher"/>) when something cannot be opened for a caller-correctable reason.
 /// Carries a language-neutral <see cref="Error"/> code that the UI translates. The base message is an English
 /// fallback meant for logs and debugging only – never show it to the user.
 /// </summary>

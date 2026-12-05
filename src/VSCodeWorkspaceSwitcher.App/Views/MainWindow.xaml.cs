@@ -735,6 +735,9 @@ public partial class MainWindow : Window, ISwitcherWindow
 
     private void OnMenuOpen(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.OpenWorkspaceCommand.Execute);
 
+    private void OnOpenInSubmenuOpened(object sender, RoutedEventArgs e) =>
+        QuickActionsMenu.OnSubmenuOpened(sender, e, _viewModel, ItemFrom);
+
     private void OnMenuPin(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.PinWorkspace);
 
     private void OnMenuUnpin(object sender, RoutedEventArgs e) => WithWorkspaceItem(sender, _viewModel.UnpinWorkspace);

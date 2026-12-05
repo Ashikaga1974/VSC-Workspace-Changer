@@ -16,6 +16,13 @@ with a click.
 - **Workspace scan** across multiple root directories with configurable depth
 - **Groups** to organize workspaces by topic
 - **Per-workspace overrides**: custom name, sort order, hide
+- **Quick actions** (right-click → *Open in*): open a terminal in the workspace,
+  show it in Explorer, open the repository's web page (from `remote.origin.url`;
+  GitHub, GitLab, Gitea, Bitbucket, Azure DevOps …) or copy its path. The folder
+  is the git repository root, or the folder of the `.code-workspace` file when
+  there is no repository. The terminal (Windows Terminal, PowerShell 7, Windows
+  PowerShell, Command Prompt, Git Bash) is chosen under **Settings → General →
+  System**; if it is not installed, Windows PowerShell opens instead.
 - **Display modes**: vertical widget at the screen edge, or an elongated
   taskbar mode along the bottom edge
 - **Auto-hide** to the screen edge, revealed by touching the edge or a
@@ -30,7 +37,7 @@ with a click.
 |---|---|
 | <img src="docs/Main.PNG" alt="Main window"> | **Main window** — the vertical widget: a title bar with the version and the pin / open-empty-window / settings / close icons, a search box, and the workspace list. Each tile shows the workspace name, its Git branch with a status dot (yellow = uncommitted changes), and a green dot marking the workspace currently open in VS Code. Tiles sit under collapsible group headers that carry a count; the footer has the workspace / open counts plus the "show hidden" (eye) and refresh buttons. |
 | <img src="docs/Groups.PNG" alt="Groups and other windows"> | **Groups & other VS Code windows** — workspaces sorted into a custom group (here `c#`). The "*N* more VSCode windows open" section at the bottom is expanded and lists other running VS Code windows (e.g. an empty window), so you can switch to those too. |
-| <img src="docs/Context.PNG" alt="Workspace context menu"> | **Context menu** — right-click a tile to open, pin, assign it to a group, rename it or restore the original name, change or reset the tile color, or hide it. |
+| <img src="docs/Context.PNG" alt="Workspace context menu"> | **Context menu** — right-click a tile to open it, use the *Open in* quick actions (terminal, Explorer, browser, copy path), pin it, assign it to a group, rename it or restore the original name, change or reset the tile color, or hide it. |
 | <img src="docs/Settings.PNG" alt="Settings, General tab"> | **Settings — General** — the language picker (with a live "% translated" hint), the root folders scanned for `.code-workspace` files, the scan depth, the two refresh intervals, and autostart. Every setting carries a one-line description beneath its control. |
 | <img src="docs/Dark_Theme.PNG" alt="Settings, Appearance tab in dark theme"> | **Settings — Appearance (dark theme)** — theme selector, compact single-line tiles, window opacity and height, and how many other VS Code windows to list before the view scrolls. |
 | <img src="docs/Edge.PNG" alt="Widget hidden at the screen edge"> | **Auto-hide at the screen edge** — with auto-hide enabled the widget tucks to the screen edge as a thin strip and slides back in when the mouse touches the edge, or via the configured mouse gesture (modifier + mouse button). |

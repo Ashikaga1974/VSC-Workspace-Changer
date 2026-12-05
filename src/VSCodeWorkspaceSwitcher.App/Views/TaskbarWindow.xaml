@@ -159,11 +159,35 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Bd" CornerRadius="5" Background="Transparent" Padding="10,6">
-                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center"
-                                              RecognizesAccessKey="True" />
-                        </Border>
+                        <!-- Same structure as in the upright widget: arrow + popup for the „Öffnen in" submenu -->
+                        <Grid>
+                            <Border x:Name="Bd" CornerRadius="5" Background="Transparent" Padding="10,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center"
+                                                      RecognizesAccessKey="True" />
+                                    <TextBlock x:Name="Arrow" Grid.Column="1" Text="&#x25B8;" FontSize="10"
+                                               Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                               Foreground="{DynamicResource TextSecondary}" />
+                                </Grid>
+                            </Border>
+                            <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-2"
+                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                                <Border CornerRadius="8" Padding="4" Margin="2"
+                                        Background="{DynamicResource CardBackground}"
+                                        BorderBrush="{DynamicResource CardBorder}" BorderThickness="1">
+                                    <StackPanel IsItemsHost="True" />
+                                </Border>
+                            </Popup>
+                        </Grid>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="HasItems" Value="True">
+                                <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                            </Trigger>
                             <Trigger Property="IsHighlighted" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ItemHover}" />
                             </Trigger>
@@ -243,6 +267,10 @@
                                     <Border.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="{loc:T Ctx.Open}" Click="OnMenuOpen" />
+                                            <!-- Filled on open (QuickActionsMenu); the placeholder makes it a submenu. -->
+                                            <MenuItem Header="{loc:T Ctx.OpenIn}" SubmenuOpened="OnOpenInSubmenuOpened">
+                                                <MenuItem Header="…" />
+                                            </MenuItem>
                                             <MenuItem Header="{loc:T Ctx.Pin}" Click="OnMenuPin"
                                                       Visibility="{Binding IsPinned, Converter={StaticResource InvBoolToVis}}" />
                                             <MenuItem Header="{loc:T Ctx.Unpin}" Click="OnMenuUnpin"

@@ -32,6 +32,8 @@ public sealed class MainViewModel : ObservableObject
     private readonly WindowActivator _activator;
     private readonly VSCodeLauncher _launcher;
     private readonly GitStatusReader _gitReader;
+    private readonly TerminalLauncher _terminalLauncher;
+    private readonly GitRemoteReader _remoteReader;
     private readonly AppSettings _settings;
     private readonly AppSettingsStore _settingsStore;
     private readonly DispatcherTimer _timer;
@@ -76,6 +78,8 @@ public sealed class MainViewModel : ObservableObject
         WindowActivator activator,
         VSCodeLauncher launcher,
         GitStatusReader gitReader,
+        TerminalLauncher terminalLauncher,
+        GitRemoteReader remoteReader,
         AppSettings settings,
         AppSettingsStore settingsStore)
     {
@@ -84,6 +88,8 @@ public sealed class MainViewModel : ObservableObject
         _activator = activator;
         _launcher = launcher;
         _gitReader = gitReader;
+        _terminalLauncher = terminalLauncher;
+        _remoteReader = remoteReader;
         _settings = settings;
         _settingsStore = settingsStore;
 
@@ -740,8 +746,64 @@ public sealed class MainViewModel : ObservableObject
         WorkspaceLaunchError.EmptyPath => Loc.T("Launch.Error.EmptyPath"),
         WorkspaceLaunchError.InvalidCharacters => Loc.T("Launch.Error.InvalidCharacters"),
         WorkspaceLaunchError.FileNotFound => Loc.T("Launch.Error.FileNotFound"),
+        WorkspaceLaunchError.FolderNotFound => Loc.T("Launch.Error.FolderNotFound"),
+        WorkspaceLaunchError.TerminalNotFound => Loc.T("Launch.Error.TerminalNotFound"),
+        WorkspaceLaunchError.InvalidUrl => Loc.T("Launch.Error.InvalidUrl"),
         _ => Loc.T("Launch.Error.Unknown"),
     };
+
+    // --- Quick actions („Öffnen in") ---
+
+    /// <summary>Opens the configured terminal in the workspace's working folder.</summary>
+    public void OpenTerminal(WorkspaceItemViewModel item) =>
+        RunQuickAction(() => _terminalLauncher.Open(_settings.Terminal, WorkingFolderOf(item)));
+
+    /// <summary>Opens the workspace's working folder in Windows Explorer.</summary>
+    public void OpenInExplorer(WorkspaceItemViewModel item) =>
+        RunQuickAction(() => ShellLauncher.OpenFolder(WorkingFolderOf(item)));
+
+    /// <summary>Opens the repository web page in the default browser.</summary>
+    public void OpenInBrowser(string url) => RunQuickAction(() => ShellLauncher.OpenUrl(url));
+
+    /// <summary>Copies the workspace's working folder to the clipboard and confirms it in the status line.</summary>
+    public void CopyPath(WorkspaceItemViewModel item) => RunQuickAction(() =>
+    {
+        string folder = WorkingFolderOf(item);
+        System.Windows.Clipboard.SetText(folder);
+        StatusText = Loc.T("Status.PathCopied", folder);
+    });
+
+    /// <summary>
+    /// Web address of the workspace's repository (from the „origin" remote), or null when the workspace has
+    /// no repository or no convertible remote. Starts a short git call – meant for opening a menu, not for
+    /// the polling loop.
+    /// </summary>
+    public string? GetBrowserUrl(WorkspaceItemViewModel item) =>
+        item.RepositoryPath is null ? null : RemoteUrlConverter.ToBrowserUrl(_remoteReader.ReadOriginUrl(item.RepositoryPath));
+
+    private static string WorkingFolderOf(WorkspaceItemViewModel item) =>
+        WorkspaceFolder.Resolve(item.RepositoryPath, item.FilePath);
+
+    /// <summary>
+    /// Runs a quick action and reports a failure in the status line instead of letting it escape – a failed
+    /// terminal start must not crash the widget.
+    /// </summary>
+    private void RunQuickAction(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (WorkspaceLaunchException ex)
+        {
+            StatusText = Loc.T("Status.ActionFailed", DescribeLaunchError(ex.Error));
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or System.IO.IOException or ExternalException)
+        {
+            // ExternalException: clipboard currently locked by another process.
+            StatusText = Loc.T("Status.ActionFailed", ex.Message);
+        }
+    }
 
     /// <summary>Opens a new, empty VSCode window (without a workspace).</summary>
     private void OpenEmptyWindow()

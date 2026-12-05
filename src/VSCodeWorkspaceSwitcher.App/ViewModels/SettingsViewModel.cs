@@ -6,6 +6,7 @@ using VSCodeWorkspaceSwitcher.App.Configuration;
 using VSCodeWorkspaceSwitcher.App.Localization;
 using VSCodeWorkspaceSwitcher.App.Mvvm;
 using VSCodeWorkspaceSwitcher.App.Theming;
+using VSCodeWorkspaceSwitcher.Core.Launch;
 using VSCodeWorkspaceSwitcher.Core.Localization;
 
 namespace VSCodeWorkspaceSwitcher.App.ViewModels;
@@ -15,6 +16,9 @@ public sealed record ThemeOption(string Label, ThemePreference Value);
 
 /// <summary>A selectable side option (hide/start) for the selection list in the settings dialog.</summary>
 public sealed record HideSideOption(string Label, HideSide Value);
+
+/// <summary>A terminal for the quick action; not installed ones stay visible but cannot be selected.</summary>
+public sealed record TerminalOption(string Label, TerminalKind Value, bool IsAvailable);
 
 /// <summary>
 /// Logic of the settings dialog. Applies every change immediately (consistent with the former tray behavior):
@@ -154,6 +158,39 @@ public sealed class SettingsViewModel : ObservableObject
     {
         get => _languageCompleteness;
         private set => SetProperty(ref _languageCompleteness, value);
+    }
+
+    /// <summary>
+    /// The selectable terminals. Availability is determined when the dialog opens, so a terminal installed in
+    /// the meantime becomes selectable on the next open.
+    /// </summary>
+    public IReadOnlyList<TerminalOption> TerminalOptions { get; } = BuildTerminalOptions(new TerminalLauncher());
+
+    /// <summary>Builds the terminal list; not installed entries get a „(not installed)" suffix.</summary>
+    internal static IReadOnlyList<TerminalOption> BuildTerminalOptions(TerminalLauncher launcher) =>
+        Enum.GetValues<TerminalKind>()
+            .Select(kind =>
+            {
+                bool available = launcher.IsAvailable(kind);
+                string label = Loc.T($"Terminal.{kind}");
+                return new TerminalOption(available ? label : Loc.T("Settings.Terminal.NotInstalled", label), kind, available);
+            })
+            .ToList();
+
+    private TerminalKind _selectedTerminal;
+
+    /// <summary>Terminal started by „Öffnen in → Terminal".</summary>
+    public TerminalKind SelectedTerminal
+    {
+        get => _selectedTerminal;
+        set
+        {
+            if (SetProperty(ref _selectedTerminal, value) && !_loading)
+            {
+                _settings.Terminal = value;
+                _settingsStore.Save(_settings);
+            }
+        }
     }
 
     private bool _autostart;
@@ -609,6 +646,7 @@ public sealed class SettingsViewModel : ObservableObject
 
         SelectedTheme = _settings.Theme;
         Autostart = _actions.GetAutostart();
+        SelectedTerminal = _settings.Terminal;
         Topmost = _settings.Topmost;
         AutoHide = _settings.AutoHide;
         SelectedHideSide = _settings.HideSide;

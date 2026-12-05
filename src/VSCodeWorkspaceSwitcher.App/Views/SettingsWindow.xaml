@@ -479,6 +479,10 @@
                             <Trigger Property="IsHighlighted" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ItemHover}" />
                             </Trigger>
+                            <!-- Not selectable entries (e.g. a terminal that is not installed) appear dimmed -->
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -663,6 +667,26 @@
                                     <StackPanel Style="{StaticResource SettingsRow}">
                                         <CheckBox Content="{loc:T Settings.Autostart}" IsChecked="{Binding Autostart}" Margin="0" />
                                         <TextBlock Text="{loc:T Settings.Autostart.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Border Style="{StaticResource SettingsRowDivider}" />
+                                    <!-- Terminal for „Öffnen in → Terminal"; not installed ones are disabled -->
+                                    <StackPanel Style="{StaticResource SettingsRow}">
+                                        <TextBlock Text="{loc:T Settings.Terminal}" Style="{StaticResource SectionLabel}" />
+                                        <ComboBox ItemsSource="{Binding TerminalOptions}" Margin="0,6,0,0"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedTerminal}"
+                                                  FontSize="12">
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                    <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <TextBlock Text="{loc:T Settings.Terminal.Hint}" Style="{StaticResource HintLabel}" Margin="0,4,0,0" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
